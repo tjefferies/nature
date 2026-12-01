@@ -26,9 +26,12 @@ LABEL org.opencontainers.image.description="nature: a metalog fit to every locat
 # JAX_PLATFORMS keeps the CPU too, so the merge pod (which has no GPU) can set
 # JAX_PLATFORMS=cpu. With preallocation off, the worker records its own peak memory.
 # The compilation cache moves to the fits volume at run time, so pods share it.
+# UV_NO_CACHE keeps uv's download cache out of the layers: with it, the dependency
+# layer held every CUDA wheel twice (about 7 GB compressed) and filled the runner's disk.
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     UV_LINK_MODE=copy \
+    UV_NO_CACHE=1 \
     UV_PYTHON=/usr/local/bin/python3 \
     UV_PYTHON_DOWNLOADS=never \
     UV_PROJECT_ENVIRONMENT=/opt/venv \
@@ -51,10 +54,12 @@ WORKDIR /opt/nature
 COPY pyproject.toml uv.lock README.md ./
 RUN uv sync --frozen --no-dev --extra gpu --no-install-project
 
+# The import check runs on the CPU: the builder has no GPU driver, and with CUDA
+# requested, the CUDA plugin's version check fails there and logs a traceback.
 COPY nature ./nature
 RUN uv sync --frozen --no-dev --extra gpu --no-editable \
     && python -c "import json, os; json.dump({'git_sha': os.environ['GIT_SHA'], 'version': os.environ['VERSION'], 'uv_lock_sha256': os.environ['UV_LOCK_SHA256'], 'image': 'nature'}, open('/opt/nature/build-info.json', 'w'), indent=1)" \
-    && python -c "import zarr, numcodecs, rocksdict, metalog_jax, nature.run.worker"
+    && JAX_PLATFORMS=cpu python -c "import zarr, numcodecs, rocksdict, metalog_jax, nature.run.worker"
 
 # Run as an unprivileged user; /results is writable by any user, so that docker run
 # --user can write results to a mounted directory
