@@ -18,8 +18,10 @@ transformed volume, for the store's tables):
 """
 
 import json
+import logging
 import os
 import shutil
+import time
 from collections import defaultdict
 from pathlib import Path
 
@@ -37,6 +39,8 @@ from .worker import Config
 # Above this many fits, the database's keys aren't recounted one by one
 RECOUNT_LIMIT = 5_000_000
 KS_PERCENTILES = (50, 90, 95, 99)
+
+log = logging.getLogger("nature.merge")
 
 
 class Incomplete(RuntimeError):
@@ -175,6 +179,9 @@ def merge(config: Config, replace: bool = False) -> dict:
     run_dir = units_.run_dir(config.fits, config.run)
     document = json.loads((run_dir / "units.json").read_text())
     done = units_.read_done(config.fits, config.run)
+    log.info(
+        "run %s: %d of %d units are done", config.run, len(done), len(document["units"])
+    )
     missing = [u["id"] for u in document["units"] if u["id"] not in done]
     if missing:
         raise Incomplete(
@@ -199,6 +206,8 @@ def merge(config: Config, replace: bool = False) -> dict:
         raise RuntimeError(
             f"the SSTs hold {expected:,} fits, but the aggregates count {fitted:,}"
         )
+    log.info("building the database from %d SSTs, %s fits", len(ssts), f"{expected:,}")
+    t = time.perf_counter()
     db = Rdict(str(building), options=schema.options())
     try:
         if ssts:
@@ -213,11 +222,14 @@ def merge(config: Config, replace: bool = False) -> dict:
                 raise RuntimeError(
                     f"the database has {counted:,} fits; the units wrote {expected:,}"
                 )
+            log.info("recounted the database's fits: %s", f"{counted:,}")
     finally:
         db.close()
     if target.exists():
+        log.warning("replacing the existing database at %s", target)
         shutil.rmtree(target)
     os.replace(building, target)
+    log.info("wrote %s in %.1fs", target, time.perf_counter() - t)
     lines = results(config, store, done)
     text = "".join(json.dumps(line, sort_keys=True) + "\n" for line in lines)
     (run_dir / "results.jsonl").write_text(text)
@@ -237,6 +249,8 @@ def merge(config: Config, replace: bool = False) -> dict:
     }
     (run_dir / "merge.json").write_text(json.dumps(summary, indent=1))
     (config.results / "merge.json").write_text(json.dumps(summary, indent=1))
+    log.info("wrote results.jsonl (%d lines) and merge.json", len(lines))
+    t = time.perf_counter()
     db = query.open_fits(target)
     try:
         bundle = collect.collect(
@@ -254,4 +268,5 @@ def merge(config: Config, replace: bool = False) -> dict:
     name = f"report-{config.dataset}.json"
     (run_dir / name).write_text(text)
     (config.results / name).write_text(text)
+    log.info("wrote %s in %.1fs", name, time.perf_counter() - t)
     return summary

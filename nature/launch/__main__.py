@@ -8,11 +8,17 @@ Usage (RUNPOD_API_KEY in the environment; every command is a dry run without --r
     python -m nature.launch run --dataset epa --pods 2 --image IMAGE@sha256:...
         [--gpus h200-sxm,h100-sxm,a100-sxm] [--hours 4] [--wait 60] [--data-volume ID] [--run-id ID] [--run]
     python -m nature.launch status RUN [--terminate-finished]
+    python -m nature.launch watch RUN [--every 60]
     python -m nature.launch merge RUN [--replace] [--run]
     python -m nature.launch fetch RUN
     python -m nature.launch cleanup [--run]
 
-``run`` starts the workers and returns; ``status`` follows them. Once every unit is
+Each pod logs to its container log and to the fits volume; ``fetch`` downloads every
+pod's log with the results.
+
+``run`` starts the workers and returns; ``status`` follows them, and ``watch`` keeps
+following them until they finish, terminating each worker as it does (unlike the
+other commands, it needs no --run for that). Once every unit is
 done, ``merge`` starts a CPU pod that builds the database, and ``fetch`` downloads
 its results and the run's charges into results/<run>/, then
 terminates it. Rerunning ``run`` with the same ``--run-id`` does only the units that
@@ -25,7 +31,7 @@ import sys
 import time
 
 from nature.shared.common import GPU_TYPES, utc_now
-from nature.shared.runpod import _client
+from nature.shared.runpod import RunpodError, _client
 
 from .. import plan as plans
 from . import runs
@@ -168,19 +174,30 @@ def cmd_run(args, client) -> int:
     return 0
 
 
-def cmd_status(args, client) -> int:
-    """Each pod's state and progress; optionally terminate finished pods."""
-    record = runs.run_record(args.run)
+def _report(record: dict, client, terminate_finished: bool) -> bool:
+    """Print each pod's state and progress; whether every pod has finished.
+
+    A pod that isn't serving shows its last status. With ``terminate_finished``,
+    worker pods that have finished are terminated (and a pod whose termination
+    failed doesn't count as finished yet); the merge pod never is, since ``fetch``
+    downloads its results. Updates ``record``; the caller saves it.
+    """
     every = record["pods"] + ([record["merge"]] if record.get("merge") else [])
     saved = record.setdefault("last_status", {})
+    finished = True
     for pod in every:
-        live = runs.pod_status(pod)
+        # A terminated pod can't answer, and asking it can take the whole timeout
+        live = None if pod.get("terminated") else runs.pod_status(pod)
         if live:
             saved[pod["pod_id"]] = live
         status = live or saved.get(pod["pod_id"], {})
-        state = status.get("state", "not serving yet") + (
-            "" if live or not status else " (last seen)"
-        )
+        if pod.get("terminated"):
+            suffix = " (terminated)"
+        elif status and not live:
+            suffix = " (last seen)"
+        else:
+            suffix = ""
+        state = status.get("state", "not serving yet") + suffix
         line = (
             f"  {pod.get('pod', 'merge')}: {pod['pod_id']} {pod['gpu']:<9} {state:<16}"
         )
@@ -190,16 +207,62 @@ def cmd_status(args, client) -> int:
             line += f", {status['done_total']}/{status['units_total']} in all"
         if status.get("groups_per_s"):
             line += f", {status['groups_per_s']:,.0f} groups/s"
-        print(line)
-        if (
-            args.terminate_finished
-            and state in FINISHED
-            and pod.get("pod", "merge") != "merge"
-        ):
+        # Why a pod failed, stopped or couldn't merge; its log has the rest
+        why = status.get("error") or status.get("reason")
+        if why:
+            line += f"\n    {why}"
+        print(line, flush=True)
+        done = status.get("state") in FINISHED
+        finished = finished and done
+        if terminate_finished and live and done and pod.get("pod", "merge") != "merge":
             runs.acknowledge(pod)
-            client.delete_pod(pod["pod_id"])
-            print(f"    terminated {pod['pod_id']}")
+            try:
+                client.delete_pod(pod["pod_id"])
+            except RunpodError as error:
+                print(f"    couldn't terminate {pod['pod_id']}: {error}", flush=True)
+                finished = False  # so that watch tries again
+                continue
+            pod["terminated"] = utc_now()
+            print(f"    terminated {pod['pod_id']}", flush=True)
+    return finished
+
+
+def cmd_status(args, client) -> int:
+    """Each pod's state and progress; optionally terminate finished pods."""
+    record = runs.run_record(args.run)
+    _report(record, client, args.terminate_finished)
     runs.save_run(record)
+    return 0
+
+
+def cmd_watch(args, client) -> int:
+    """Follow a run until every pod has finished, terminating workers as they finish."""
+    record = runs.run_record(args.run)
+    try:
+        while True:
+            print(f"{utc_now()} {record['run']}", flush=True)
+            finished = _report(record, client, terminate_finished=True)
+            runs.save_run(record)
+            if finished:
+                break
+            time.sleep(args.every)
+    except KeyboardInterrupt:
+        print("\nstopped watching; the pods that are still up keep running")
+        return 130
+    run = record["run"]
+    if record.get("merge"):
+        print(f"the merge has finished; next: fetch {run}")
+        return 0
+    states = sorted(
+        {record["last_status"][p["pod_id"]]["state"] for p in record["pods"]}
+    )
+    if states == ["done"]:
+        print(f"every worker is done; next: merge {run} --run")
+    else:
+        print(
+            f"every worker has stopped, but not every one is done ({', '.join(states)}); "
+            f"to do the rest, rerun `run` with the same options and --run-id {run}"
+        )
     return 0
 
 
@@ -252,8 +315,10 @@ def cmd_fetch(args, client) -> int:
         print(f"the merge isn't finished: {status.get('state', 'not serving yet')}")
         return 1
     out = runs.RESULTS / record["run"]
+    # The merge serves every pod's log too, from the fits volume
+    logs = [*sorted({f"worker-{p['pod']}.log" for p in record["pods"]}), "merge.log"]
     got = runs.download(
-        merge, (*runs.MERGE_FILES, f"report-{record['dataset']}.json"), out
+        merge, (*runs.MERGE_FILES, f"report-{record['dataset']}.json", *logs), out
     )
     costs = runs.charges(client, record["pods"] + [merge])
     launcher = {k: v for k, v in record.items() if k not in ("pods", "merge")}
@@ -339,6 +404,18 @@ def parser() -> argparse.ArgumentParser:
         action="store_true",
         help="terminate worker pods that have finished",
     )
+    w = sub.add_parser(
+        "watch",
+        help="follow a run until every pod has finished, terminating workers as they finish",
+    )
+    w.add_argument("run")
+    w.add_argument(
+        "--every",
+        type=float,
+        default=60.0,
+        metavar="SECONDS",
+        help="how often to check (default 60)",
+    )
     m = sub.add_parser("merge", help="build the database once every unit is done")
     m.add_argument("run")
     m.add_argument(
@@ -361,6 +438,7 @@ COMMANDS = {
     "volume": cmd_volume,
     "run": cmd_run,
     "status": cmd_status,
+    "watch": cmd_watch,
     "merge": cmd_merge,
     "fetch": cmd_fetch,
     "cleanup": cmd_cleanup,

@@ -8,6 +8,9 @@
 #   volume create|show|grow   the fits network volume
 #   run --dataset DS --pods N --image IMAGE@sha256:...   start (or resume) a dataset
 #   status RUN [--terminate-finished]                    follow a run
+#   watch RUN [--every 60]                               follow it until every pod has
+#                                                        finished, terminating workers as
+#                                                        they finish (needs no --run)
 #   merge RUN [--run]                                    build the database
 #   fetch RUN                                            download results, end the merge pod
 #   cleanup [--run]                                      list or end this benchmark's pods

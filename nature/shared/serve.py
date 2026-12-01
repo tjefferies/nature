@@ -9,9 +9,12 @@ Copied from metalog-jax's GPU benchmark (benchmarks/gpu/serve.py), which has the
 author and license, so that this repository stands alone.
 """
 
+import logging
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+log = logging.getLogger("nature.serve")
 
 
 class ResultsServer:
@@ -36,7 +39,7 @@ class ResultsServer:
                 self.wfile.write(body)
 
             def log_message(self, format, *args):
-                pass  # requests are counted, not logged
+                pass  # the request line holds the token; respond() logs instead
 
         self.httpd = ThreadingHTTPServer(("0.0.0.0", port), Handler)
         self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
@@ -50,17 +53,27 @@ class ResultsServer:
         Returns:
             tuple: 200 with the file, 200 for ``ack``, or 404.
         """
+        # Never log the path: it holds the token
         parts = path.split("?", 1)[0].strip("/").split("/")
         if len(parts) != 2 or parts[0] != self.token:
+            log.debug("refused a request without the run's token")
             return 404, b"not found\n", "text/plain"
         name = parts[1]
         if name == "ack":
+            log.info("the launcher acknowledged the results")
             self.acknowledged.set()
             return 200, b"ok\n", "text/plain"
         file = self.results_dir / name
         if "/" in name or name.startswith(".") or not file.is_file():
+            log.debug("no file %r to serve", name[:80])
             return 404, b"not found\n", "text/plain"
         self.downloads.append(name)
+        # The launcher reads status.json every minute or so; the rest are downloads
+        log.log(
+            logging.DEBUG if name == "status.json" else logging.INFO,
+            "served %s",
+            name,
+        )
         kind = (
             "application/json" if name.endswith(".json") else "application/octet-stream"
         )

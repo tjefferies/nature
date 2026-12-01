@@ -241,11 +241,17 @@ class ShardingTest(absltest.TestCase):
         """Past MAX_STARTS a pod stops; near its deadline it doesn't start a unit."""
         env = _env(self.root, "guarded", "dense_sample", 0, 1)
         config = worker.Config.from_environment(env)
-        for _ in range(worker.MAX_STARTS):
-            self.assertIsNone(worker.count_start(config))
-        status = worker.run(config)
+        with self.assertLogs("nature.worker", "WARNING") as logged:
+            for _ in range(worker.MAX_STARTS):
+                self.assertIsNone(worker.count_start(config))
+            status = worker.run(config)
         self.assertEqual(status["state"], "stopped")
         self.assertIn("started 4 times", status["reason"])
+        text = "\n".join(logged.output)
+        self.assertIn("start 2 of pod 0", text)
+        self.assertIn(
+            "ERROR:nature.worker:stopping: this pod has started 4 times", text
+        )
         # With the deadline already here, the first unit still runs (no unit time is
         # known yet), and the pod stops before the second
         late = worker.Config.from_environment(
@@ -253,8 +259,13 @@ class ShardingTest(absltest.TestCase):
                 self.root, "late", "dense_sample", 0, 1, BENCH_DEADLINE=str(time.time())
             )
         )
-        status = worker.run(late)
+        with self.assertLogs("nature.worker", "INFO") as logged:
+            status = worker.run(late)
         self.assertEqual((status["state"], status["done_here"]), ("deadline", 1))
+        text = "\n".join(logged.output)
+        self.assertRegex(text, r"unit \S+ \(\w+, [\d,]+ groups\): starting, 1 of \d+")
+        self.assertRegex(text, r"unit \S+: done in \w+, [\d,]+ fits")
+        self.assertIn("stopping before unit", text)
 
 
 class EntryTest(absltest.TestCase):
@@ -281,14 +292,45 @@ class EntryTest(absltest.TestCase):
                     "variables": {},
                 },
             )
+            out = io.StringIO()
             with (
                 mock.patch.dict(os.environ, env, clear=False),
-                contextlib.redirect_stderr(io.StringIO()),
+                contextlib.redirect_stdout(out),
             ):
                 self.assertEqual(entry.main(["merge"]), entry.INCOMPLETE)
-            status = json.loads((root / "results" / "r-0" / "status.json").read_text())
+            results = root / "results" / "r-0"
+            status = json.loads((results / "status.json").read_text())
             self.assertEqual(status["state"], "incomplete")
-            self.assertTrue((root / "results" / "r-0" / "manifest.json").is_file())
+            self.assertTrue((results / "manifest.json").is_file())
+            # The container log, the copy on the fits volume, and the one fetch gets
+            kept = (
+                units.run_dir(root / "fits", "r") / "logs" / "merge.log"
+            ).read_text()
+            for text in (out.getvalue(), kept, (results / "merge.log").read_text()):
+                self.assertIn("merge for run r: dataset dense_sample", text)
+                self.assertIn("can't merge: 1 of 1 units aren't done", text)
+            self.assertIn("exiting with code 3", kept)
+
+    def test_a_failure_is_logged_and_recorded(self):
+        """A crash is logged with its traceback, and status.json says what failed."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)  # no store: opening it fails
+            out = io.StringIO()
+            with (
+                mock.patch.dict(os.environ, _env(root, "f", "dense_sample", 0, 1)),
+                contextlib.redirect_stdout(out),
+                self.assertRaises(FileNotFoundError),
+            ):
+                entry.main(["worker"])
+            status = json.loads((root / "results" / "f-0" / "status.json").read_text())
+            self.assertEqual((status["state"], status["role"]), ("failed", "worker"))
+            self.assertTrue(status["error"])
+            kept = (
+                units.run_dir(root / "fits", "f") / "logs" / "worker-0.log"
+            ).read_text()
+            for text in (out.getvalue(), kept):
+                self.assertIn("ERROR   nature.pod: the worker failed", text)
+                self.assertIn("Traceback (most recent call last)", text)
 
 
 if __name__ == "__main__":

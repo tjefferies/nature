@@ -129,7 +129,7 @@ IMAGE=$(scripts/build_image.sh | tail -n 1)
 scripts/run_runpod.sh volume create --run            # once
 scripts/run_runpod.sh run --dataset epa --pods 2 --image "$IMAGE"         # dry run
 scripts/run_runpod.sh run --dataset epa --pods 2 --image "$IMAGE" --run
-scripts/run_runpod.sh status <run> --terminate-finished
+scripts/run_runpod.sh watch <run>                    # until the workers finish, ending each
 scripts/run_runpod.sh merge <run> --run
 scripts/report.sh <run>
 ```

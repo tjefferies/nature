@@ -322,6 +322,138 @@ class LaunchTest(absltest.TestCase):
         with mock.patch.object(runs, "pod_status", return_value=None):
             _, out = self._cli(["status", "r3"], client)
         self.assertIn("fitting (last seen)", out)
+        self.assertIn("done (terminated)", out)
+
+    def test_status_shows_why_a_pod_failed(self):
+        """A failed pod's error is shown, and it isn't ended: Runpod restarts it."""
+        client = FakeClient()
+        runs.save_run(
+            {
+                "run": "r8",
+                "dataset": "epa",
+                "pods": [{"pod": 0, "pod_id": "p0", "gpu": "h200-sxm", "token": "t0"}],
+            }
+        )
+        live = {"p0": {"state": "failed", "error": "FileNotFoundError: /data/x.zarr"}}
+        with mock.patch.object(runs, "pod_status", lambda pod: live.get(pod["pod_id"])):
+            _, out = self._cli(["status", "r8", "--terminate-finished"], client)
+        self.assertIn("failed", out)
+        self.assertIn("\n    FileNotFoundError: /data/x.zarr", out)
+        self.assertEqual(client.deleted, [])
+
+    def _watch_run(self, run, merge=None):
+        record = {
+            "run": run,
+            "dataset": "epa",
+            "pods": [
+                {"pod": 0, "pod_id": "p0", "gpu": "h200-sxm", "token": "t0"},
+                {"pod": 1, "pod_id": "p1", "gpu": "h100-sxm", "token": "t1"},
+            ],
+        }
+        if merge:
+            record["merge"] = merge
+        runs.save_run(record)
+
+    def test_watch_ends_workers_as_they_finish(self):
+        """Watch terminates each worker once, stops asking it, and ends when all are done."""
+        client = FakeClient()
+        self._watch_run("r4")
+        ticks = iter(
+            [
+                {"p0": {"state": "done"}, "p1": {"state": "fitting"}},
+                {"p1": {"state": "done"}},
+            ]
+        )
+        asked = []
+        live = {}
+
+        def pod_status(pod):
+            asked.append(pod["pod_id"])
+            return live.get(pod["pod_id"])
+
+        def sleep(_):
+            live.clear()
+            live.update(next(ticks))
+
+        live.update(next(ticks))
+        with (
+            mock.patch.object(runs, "pod_status", pod_status),
+            mock.patch.object(runs, "acknowledge"),
+            mock.patch.object(cli.time, "sleep", sleep),
+        ):
+            code, out = self._cli(["watch", "r4", "--every", "1"], client)
+        self.assertEqual(code, 0)
+        self.assertEqual(client.deleted, ["p0", "p1"])
+        # p0 is asked in the first pass only: after that it's terminated
+        self.assertEqual(asked, ["p0", "p1", "p1"])
+        self.assertIn("next: merge r4 --run", out)
+        record = runs.run_record("r4")
+        self.assertTrue(all(p.get("terminated") for p in record["pods"]))
+
+    def test_watch_points_to_resuming_when_units_remain(self):
+        """Workers that stopped at their deadline end the watch, with how to resume."""
+        client = FakeClient()
+        self._watch_run("r5")
+        live = {"p0": {"state": "done"}, "p1": {"state": "deadline"}}
+        with (
+            mock.patch.object(runs, "pod_status", lambda pod: live.get(pod["pod_id"])),
+            mock.patch.object(runs, "acknowledge"),
+        ):
+            code, out = self._cli(["watch", "r5"], client)
+        self.assertEqual(code, 0)
+        self.assertEqual(client.deleted, ["p0", "p1"])
+        self.assertIn("--run-id r5", out)
+
+    def test_watch_waits_for_the_merge_and_never_ends_it(self):
+        """The merge pod is followed until it finishes, but left up for fetch."""
+        client = FakeClient()
+        merge = {"pod_id": "m", "gpu": "cpu", "token": "tm"}
+        self._watch_run("r6", merge=merge)
+        live = {
+            "p0": {"state": "done"},
+            "p1": {"state": "done"},
+            "m": {"state": "merging"},
+        }
+        slept = []
+
+        def sleep(seconds):
+            slept.append(seconds)
+            live["m"] = {"state": "merged"}
+
+        with (
+            mock.patch.object(runs, "pod_status", lambda pod: live.get(pod["pod_id"])),
+            mock.patch.object(runs, "acknowledge"),
+            mock.patch.object(cli.time, "sleep", sleep),
+        ):
+            code, out = self._cli(["watch", "r6", "--every", "5"], client)
+        self.assertEqual(code, 0)
+        self.assertEqual(slept, [5.0])
+        self.assertEqual(client.deleted, ["p0", "p1"])
+        self.assertIn("next: fetch r6", out)
+
+    def test_watch_keeps_going_when_a_termination_fails(self):
+        """A refused termination is reported and tried again on the next pass."""
+        client = FakeClient()
+        self._watch_run("r7")
+        refusals = [RunpodError(500, "try later")]
+        real_delete = client.delete_pod
+
+        def delete_pod(pod_id):
+            if refusals:
+                raise refusals.pop()
+            return real_delete(pod_id)
+
+        client.delete_pod = delete_pod
+        live = {"p0": {"state": "done"}, "p1": {"state": "done"}}
+        with (
+            mock.patch.object(runs, "pod_status", lambda pod: live.get(pod["pod_id"])),
+            mock.patch.object(runs, "acknowledge"),
+            mock.patch.object(cli.time, "sleep", lambda _: None),
+        ):
+            code, out = self._cli(["watch", "r7"], client)
+        self.assertEqual(code, 0)
+        self.assertIn("couldn't terminate p0", out)
+        self.assertEqual(sorted(client.deleted), ["p0", "p1"])
 
     def test_cleanup_only_touches_this_benchmarks_pods(self):
         """Cleanup lists this benchmark's pods, and terminates them only with --run."""
@@ -362,6 +494,8 @@ class LaunchTest(absltest.TestCase):
         files = {
             "status.json": json.dumps({"state": "merged"}).encode(),
             "results.jsonl": b"{}\n",
+            "worker-0.log": b"worker log\n",
+            "merge.log": b"merge log\n",
         }
 
         def fetch(url, timeout=90.0):
@@ -380,6 +514,8 @@ class LaunchTest(absltest.TestCase):
         self.assertEqual(code, 0)
         out_dir = runs.RESULTS / "r2"
         self.assertEqual((out_dir / "results.jsonl").read_bytes(), b"{}\n")
+        self.assertEqual((out_dir / "worker-0.log").read_bytes(), b"worker log\n")
+        self.assertEqual((out_dir / "merge.log").read_bytes(), b"merge log\n")
         launcher = (out_dir / "launcher.json").read_text()
         self.assertNotIn("secret", launcher)
         self.assertEqual(json.loads(launcher)["charges_usd"], {"p0": 1.5})

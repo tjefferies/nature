@@ -20,6 +20,7 @@ Settings come from the environment; see Config.
 
 import dataclasses
 import json
+import logging
 import os
 import queue
 import shutil
@@ -31,6 +32,7 @@ from pathlib import Path
 import jax
 import numpy as np
 
+from nature.shared import logs
 from nature.shared.common import utc_now
 
 from .. import plan as plans
@@ -46,6 +48,10 @@ PREFETCH = 2
 MAX_STARTS = 3
 # The next unit runs only if this multiple of the mean unit time is left
 DEADLINE_MARGIN = 1.5
+# How often a unit logs its progress
+PROGRESS_S = 60.0
+
+log = logging.getLogger("nature.worker")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -136,6 +142,16 @@ def count_start(config: Config) -> str | None:
     starts = json.loads(path.read_text())["starts"] if path.is_file() else []
     starts.append(utc_now())
     units_._write_atomic(path, json.dumps({"starts": starts}))
+    if len(starts) > 1:
+        log.warning(
+            "start %d of pod %d for this run (at most %d); the earlier ones began at %s. "
+            "A restart means an earlier start crashed or ran out of memory: see their "
+            "lines above in this log",
+            len(starts),
+            config.pod,
+            MAX_STARTS,
+            ", ".join(starts[:-1]),
+        )
     if len(starts) > MAX_STARTS:
         return (
             f"this pod has started {len(starts)} times for run {config.run}; the earlier "
@@ -235,7 +251,18 @@ def fit_unit(
     config.scratch.mkdir(parents=True, exist_ok=True)
     local = config.scratch / f"{unit['id']}.sst"
     writer, entries, began = None, 0, time.time()
+    batches, noted = 0, began
     for batch in _prefetch(_batches(store, unit, codes[name], plan, groups), seconds):
+        if time.time() - noted >= PROGRESS_S:
+            noted = time.time()
+            log.info(
+                "unit %s: %d reader batches, %s fits so far, %s in",
+                unit["id"],
+                batches,
+                f"{entries:,}",
+                logs.duration(noted - began),
+            )
+        batches += 1
         records: list[tuple[bytes, bytes]] = []
         for rows in batch:
             t = time.perf_counter()
@@ -280,8 +307,15 @@ def fit_unit(
         target = units_.sst_path(config.fits, config.run, unit["id"])
         target.parent.mkdir(parents=True, exist_ok=True)
         partial = target.with_name(f".{target.name}.tmp")
+        t = time.perf_counter()
         shutil.copyfile(local, partial)
         os.replace(partial, target)
+        log.debug(
+            "unit %s: copied its SST (%.1f MB) to the fits volume in %.1fs",
+            unit["id"],
+            local.stat().st_size / 1e6,
+            time.perf_counter() - t,
+        )
         local.unlink()
     return {
         "unit": unit["id"],
@@ -326,12 +360,24 @@ def run(config: Config) -> dict:
     }
     reason = count_start(config)
     if reason:
+        log.error("stopping: %s", reason)
         status |= {"state": "stopped", "reason": reason}
         write_status(config, status)
         return status
-    store = reader.open_store(config.data / config.plan.datasets[config.dataset].store)
+    path = config.data / config.plan.datasets[config.dataset].store
+    log.info("opening %s", path)
+    store = reader.open_store(path)
     document = units_.write_units(config.fits, config.run, unit_document(config, store))
     mine = units_.assigned(document["units"], config.pod, config.pods)
+    already = sum(units_.is_done(config.fits, config.run, u["id"]) for u in mine)
+    todo = len(mine) - already
+    log.info(
+        "%d units in the run, %d of them this pod's: %d already done, %d to do",
+        len(document["units"]),
+        len(mine),
+        already,
+        todo,
+    )
     status |= {"state": "fitting", "assigned": len(mine), "done_here": 0}
     durations, groups_cache = [], {}
     for unit in mine:
@@ -339,17 +385,32 @@ def run(config: Config) -> dict:
             status["done_here"] += 1
             continue
         if config.deadline is not None and durations:
-            if (
-                time.time() + DEADLINE_MARGIN * float(np.mean(durations))
-                > config.deadline
-            ):
+            mean = float(np.mean(durations))
+            if time.time() + DEADLINE_MARGIN * mean > config.deadline:
+                log.warning(
+                    "stopping before unit %s: the deadline is in %s, and a unit takes "
+                    "about %s",
+                    unit["id"],
+                    logs.duration(config.deadline - time.time()),
+                    logs.duration(mean),
+                )
                 status["state"] = "deadline"
                 break
         status["current"] = unit["id"]
         write_status(config, status)
         name = unit["variable"]
         if reader.layout(store, name) == "ragged" and name not in groups_cache:
+            t = time.perf_counter()
             groups_cache[name] = reader.ragged_groups(store, name)
+            log.info("read %s's group table in %.1fs", name, time.perf_counter() - t)
+        log.info(
+            "unit %s (%s, %s groups): starting, %d of %d to do here",
+            unit["id"],
+            name,
+            f"{unit['groups']:,}",
+            len(durations) + 1,
+            todo,
+        )
         record = fit_unit(
             config, store, unit, document["variables"], groups_cache.get(name)
         )
@@ -357,10 +418,37 @@ def run(config: Config) -> dict:
         durations.append(record["wall_s"])
         status["done_here"] += 1
         status["groups_per_s"] = unit["groups"] / max(record["wall_s"], 1e-9)
+        left = todo - len(durations)
+        peak = record["peak_gpu_bytes"]
+        log.info(
+            "unit %s: done in %s, %s fits, %s groups/s (read %.1fs, prepare %.1fs, "
+            "fit %.1fs, write %.1fs), peak GPU memory %s; %d to go here%s",
+            unit["id"],
+            logs.duration(record["wall_s"]),
+            f"{record['entries']:,}",
+            f"{status['groups_per_s']:,.0f}",
+            *(
+                record["seconds"].get(step, 0.0)
+                for step in ("read", "prepare", "fit", "write")
+            ),
+            f"{peak / 1e9:.1f} GB" if peak else "unknown",
+            left,
+            f", about {logs.duration(left * float(np.mean(durations)))}"
+            if left
+            else "",
+        )
     else:
         status["state"] = "done"
     status.pop("current", None)
     status["done_total"] = len(units_.read_done(config.fits, config.run))
     status["units_total"] = len(document["units"])
+    log.info(
+        "%s: %d of %d units done here, %d of %d in all",
+        status["state"],
+        status["done_here"],
+        status["assigned"],
+        status["done_total"],
+        status["units_total"],
+    )
     write_status(config, status)
     return status
