@@ -1,0 +1,7 @@
+# The image needs only these
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!nature/
+**/__pycache__/

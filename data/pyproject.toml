@@ -1,0 +1,36 @@
+# The dependencies of `data`: none for downloading, which uses only the
+# standard library; `transform` for the pods that write the zarr; `reader` for a
+# pod that reads it, such as one running the metalog-jax image. Not a package to
+# install: run it as `python -m data` from the repository root.
+[project]
+name = "nature-data"
+version = "0.1.0"
+description = "nature's data: downloads to a Runpod volume, and zarr v3 transforms"
+requires-python = ">=3.13"
+dependencies = []
+
+[dependency-groups]
+transform = [
+    "h5py==3.16.0",
+    "numcodecs==0.17.1",
+    "numpy==2.5.4",
+    "polars==2.1.0",
+    "zarr==3.4.2",
+]
+# numpy as the metalog-jax image has it (the repository's uv.lock, Python 3.13), so
+# installing the reader into that image leaves its numpy alone
+reader = [
+    "numcodecs==0.17.1",
+    "numpy==2.5.4",
+    "zarr==3.4.2",
+]
+# The package's own tests: `uv run --project data --group transform --group test pytest data/tests`
+test = [
+    "pytest==9.1.1",
+]
+
+[tool.uv]
+package = false
+default-groups = []
+# Every locked version, dependencies included, is at least two weeks old
+exclude-newer = "2026-11-14T00:00:00Z"
