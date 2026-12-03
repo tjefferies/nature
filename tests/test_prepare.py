@@ -1,6 +1,8 @@
 # Copyright: Travis Jefferies 2026
 """Tests for fixed-shape batches and preparing groups on the device."""
 
+import dataclasses
+
 import numpy as np
 from absl.testing import absltest
 
@@ -206,6 +208,67 @@ class CompileTest(SampleStores):
                 widths.add(width)
                 prepare.prepare(rows.values, rows.group_id, ozone)
         self.assertEqual(prepare.prepare._cache_size(), 1 + len(widths))
+
+
+class CoverageTest(absltest.TestCase):
+    """Hourly months are fit when they cover the month, whatever their value count."""
+
+    HOURLY = dataclasses.replace(
+        LOCAL.datasets["dense_sample"].variables["temp"],
+        min_count=80,
+        min_days=20,
+        max_gap_hours=6,
+    )
+
+    @staticmethod
+    def _month(days: int, hours) -> np.ndarray:
+        """744 hourly slots, with values at ``hours`` on each of the first ``days``."""
+        row = np.full(744, np.nan, np.float32)
+        rng = np.random.default_rng(days * 100 + len(hours))
+        for day in range(days):
+            for hour in hours:
+                row[day * 24 + hour] = np.float32(round(rng.normal(15, 5), 1))
+        return row
+
+    def test_coverage_decides_not_the_count(self):
+        """Hourly, 3- and 6-hourly months are fit; sparse or daytime-only ones aren't."""
+        cases = {
+            "hourly": (30, range(24), prepare.Skip.FITTED),
+            "every 3 hours": (30, range(0, 24, 3), prepare.Skip.FITTED),
+            "every 6 hours": (25, range(0, 24, 6), prepare.Skip.FITTED),
+            "daytime only": (30, range(6, 18), prepare.Skip.TOO_LITTLE_COVERAGE),
+            "half the month": (15, range(24), prepare.Skip.TOO_LITTLE_COVERAGE),
+            # 6 empty hours across midnight (21 to 2) is allowed; 7 (21 to 3) isn't
+            "6-hour night gap": (30, range(3, 21), prepare.Skip.FITTED),
+            "7-hour night gap": (30, range(4, 21), prepare.Skip.TOO_LITTLE_COVERAGE),
+            # The count is checked first: 19 days every 6 hours is 76 values
+            "too few values": (19, range(0, 24, 6), prepare.Skip.TOO_FEW_VALUES),
+        }
+        settings = prepare.settings_for(self.HOURLY, LOCAL, slots=744)
+        rows = np.stack([self._month(d, h) for d, h, _ in cases.values()])
+        p = prepare.prepare(rows, np.arange(len(cases), dtype=np.int64), settings)
+        for i, (label, (days, _, expected)) in enumerate(cases.items()):
+            with self.subTest(label):
+                self.assertEqual(int(p.skip[i]), expected)
+                self.assertEqual(int(p.days[i]), days)
+
+    def test_days_by_layout(self):
+        """Daily data counts a day per value; ragged values have no days (-1)."""
+        temp = LOCAL.datasets["dense_sample"].variables["temp"]
+        daily = prepare.settings_for(temp, LOCAL, slots=31)
+        values = np.full((2, 31), np.nan, np.float32)
+        values[0, :10], values[1, ::2] = 1.0, 2.0
+        p = prepare.prepare(values, np.arange(2, dtype=np.int64), daily)
+        np.testing.assert_array_equal(p.days, [10, 16])
+        np.testing.assert_array_equal(p.days, p.n)
+        p = prepare.prepare(values, np.arange(2, dtype=np.int64), TEMP)
+        np.testing.assert_array_equal(p.days, [-1, -1])
+
+    def test_coverage_needs_hourly_data(self):
+        """A coverage rule on daily or ragged data, or an odd slot count, is refused."""
+        for slots, message in ((31, "31 slots"), (None, "ragged"), (100, "31 days")):
+            with self.assertRaisesRegex(ValueError, message):
+                prepare.settings_for(self.HOURLY, LOCAL, slots=slots)
 
 
 class GroupIdTest(absltest.TestCase):

@@ -406,6 +406,75 @@ def _setup(bundles: dict[str, dict]) -> list[str]:
     ]
 
 
+def _coverage_rule(plan: dict) -> str:
+    """A variable's coverage rule, as the plan gives it, or a dash."""
+    parts = []
+    if plan.get("min_days") is not None:
+        parts.append(f"{plan['min_days']}+ days")
+    if plan.get("max_gap_hours") is not None:
+        parts.append(f"no gap over {plan['max_gap_hours']} h")
+    return ", ".join(parts) or "—"
+
+
+# Ranges of days with values, and of values per such day, for the outcome tables
+DAY_RANGES = ((0, 9), (10, 19), (20, 27), (28, 31))
+PER_DAY_RANGES = ((1, 3), (4, 7), (8, 11), (12, 23), (24, 24))
+
+
+def _ranges(histogram: list[int], ranges) -> list[int]:
+    return [sum(histogram[lo : hi + 1]) for lo, hi in ranges]
+
+
+def _outcomes(bundle: dict) -> list[str]:
+    """For dense data: each outcome's groups by days with values and values per day.
+
+    Bundles from before these histograms, and ragged variables, whose values have
+    no times, give nothing.
+    """
+    lines = []
+    for var, block in bundle["variables"].items():
+        facts = block.get("facts") or {}
+        days, per_day = facts.get("days") or {}, facts.get("per_day") or {}
+        outcomes = [k for k, h in days.items() if sum(h)]
+        if not outcomes:
+            continue
+        label = {k: k.replace("_", " ") for k in outcomes}
+        lines += [
+            f"**{var}: groups by days with values**",
+            "",
+            _table(
+                ["Outcome", *(f"{lo} to {hi} days" for lo, hi in DAY_RANGES)],
+                [
+                    [label[k], *map(_num, _ranges(days[k], DAY_RANGES))]
+                    for k in outcomes
+                ],
+            ),
+            "",
+        ]
+        # Daily data has one value per day; the table says something for hourly
+        if any(sum(h[2:]) for h in per_day.values()):
+            lines += [
+                f"**{var}: groups by values per day with values** (24 is hourly "
+                "reporting, 8 every 3 hours, 4 every 6)",
+                "",
+                _table(
+                    [
+                        "Outcome",
+                        *(
+                            f"{lo} to {hi}" if lo != hi else f"{lo}"
+                            for lo, hi in PER_DAY_RANGES
+                        ),
+                    ],
+                    [
+                        [label[k], *map(_num, _ranges(per_day[k], PER_DAY_RANGES))]
+                        for k in outcomes
+                    ],
+                ),
+                "",
+            ]
+    return lines
+
+
 def _dataset(bundle: dict, charts: dict[str, str]) -> list[str]:
     name, store = bundle["dataset"], bundle["store"]
     prov = store["provenance"]
@@ -438,6 +507,7 @@ def _dataset(bundle: dict, charts: dict[str, str]) -> list[str]:
                 bound,
                 f"{plan['resolution']:g}",
                 plan["min_count"],
+                _coverage_rule(plan),
                 f"{rule['op']} {rule['value']}" if rule else "—",
                 _num(v["locations"]),
                 " x ".join(str(d) for d in v["shape"]),
@@ -452,6 +522,7 @@ def _dataset(bundle: dict, charts: dict[str, str]) -> list[str]:
                 "Boundedness",
                 "Resolution",
                 "Min values",
+                "Coverage",
                 "Read filter",
                 "Locations",
                 "Shape",
@@ -463,6 +534,7 @@ def _dataset(bundle: dict, charts: dict[str, str]) -> list[str]:
         _picture(charts["coverage"], f"{name} coverage by year"),
         "",
     ]
+    lines += _outcomes(bundle)
     lines += [
         "### Data preview",
         "",

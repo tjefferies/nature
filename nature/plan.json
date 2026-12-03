@@ -52,7 +52,7 @@
     "isd": {
       "store": "zarr/isd.zarr",
       "variables": {
-        "air_temperature": {"boundedness": "UNBOUNDED", "resolution": 0.1, "min_count": 480}
+        "air_temperature": {"boundedness": "UNBOUNDED", "resolution": 0.1, "min_count": 80, "coverage": {"min_days": 20, "max_gap_hours": 6}}
       }
     }
   },

@@ -117,6 +117,13 @@ def layout(store: zarr.Group, variable: str) -> str:
     )
 
 
+def slots(store: zarr.Group, variable: str) -> int | None:
+    """A dense variable's slots per month (31 days, or 744 hours); None if ragged."""
+    if layout(store, variable) == "ragged":
+        return None
+    return int(store[variable].shape[2])
+
+
 def variables(store: zarr.Group) -> dict[str, str]:
     """The store's variables, each with its layout, in name order."""
     found = {}

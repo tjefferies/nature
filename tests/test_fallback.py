@@ -38,6 +38,7 @@ def _marked(skip: list, b: int) -> prepare.Prepared:
         at_floor=zeros,
         skip=jnp.asarray(skip),
         eligible=jnp.ones((len(skip), len(TERMS)), dtype=bool),
+        days=zeros - 1,
     )
 
 
@@ -297,6 +298,7 @@ class GatherTest(absltest.TestCase):
             zeros,
             skip,
             jnp.ones((3, 2), dtype=bool),
+            zeros - 1,
         )
         with mock.patch.object(fallback, "_grid") as grid:
             (fits,) = fallback.fit_batches(

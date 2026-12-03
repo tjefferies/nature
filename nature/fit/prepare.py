@@ -11,8 +11,10 @@ once:
   ``value_budget // width`` rows, at least one, so a very large group is a batch of
   its own.
 
-``prepare`` then works on the device: it counts each group's values and distinct
-values, records why a group can't be fit, dequantizes the values, and summarizes
+``prepare`` then works on the device: it counts each group's values, distinct
+values and (for dense data) days with values, records why a group can't be fit
+(including, for hourly data with a coverage rule, a month too sparsely covered),
+dequantizes the values, and summarizes
 each row by its quantiles at DEFAULT_Y, with a fixed valid row's quantiles for unfit
 and filler rows (so NaN never reaches the fitter). It also says which term counts
 each group has enough distinct values for.
@@ -39,12 +41,17 @@ PADDING = -1
 
 
 class Skip(enum.IntEnum):
-    """Why a group isn't fit; FITTED if it is."""
+    """Why a group isn't fit; FITTED if it is.
+
+    TOO_LITTLE_COVERAGE is for hourly data with a coverage rule: values on too few
+    days of the month, or a part of the day with none (see ``Settings``).
+    """
 
     FITTED = 0
     TOO_FEW_VALUES = 1
     TOO_FEW_DISTINCT = 2
     PADDING = 3
+    TOO_LITTLE_COVERAGE = 4
 
 
 class Rows(NamedTuple):
@@ -78,6 +85,8 @@ class Prepared(NamedTuple):
         skip: int32 (B,), a Skip.
         eligible: bool (B, T), the term counts each group has enough distinct
             values for.
+        days: int32 (B,), the days of the month with values; -1 where values have
+            no times (ragged variables).
     """
 
     x: jax.Array
@@ -86,6 +95,7 @@ class Prepared(NamedTuple):
     at_floor: jax.Array
     skip: jax.Array
     eligible: jax.Array
+    days: jax.Array
 
 
 def group_ids(
@@ -260,6 +270,12 @@ class Settings(NamedTuple):
         distinct_per_term: Distinct values needed per term for a term count.
         term_counts: The term counts, ascending.
         seed: The noise seed.
+        day_slots: A dense month's slots per day (24 for hourly data, 1 for daily),
+            whose slot is (day - 1) * day_slots + hour; None for ragged variables,
+            whose values have no times.
+        min_days: The fewest days with values a fit group needs, or None.
+        max_gap_hours: The longest stretch of the day with no values on any day of
+            the month that a fit group may have, or None. Hours wrap at midnight.
     """
 
     lower: float | None
@@ -271,10 +287,35 @@ class Settings(NamedTuple):
     distinct_per_term: int
     term_counts: tuple[int, ...]
     seed: int
+    day_slots: int | None = None
+    min_days: int | None = None
+    max_gap_hours: int | None = None
 
 
-def settings_for(variable, plan) -> Settings:
-    """A variable's Settings, from its VariablePlan and the run's Plan."""
+def settings_for(variable, plan, slots: int | None = None) -> Settings:
+    """A variable's Settings, from its VariablePlan, the run's Plan and its layout.
+
+    Args:
+        variable: The VariablePlan.
+        plan: The run's Plan.
+        slots: A dense variable's slots per month (31 or 744), from
+            ``reader.slots``; None for ragged.
+
+    Returns:
+        Settings: The variable's settings.
+
+    Raises:
+        ValueError: If a dense month isn't 31 days of slots, or the variable has a
+            coverage rule but isn't hourly.
+    """
+    if slots is not None and slots % 31:
+        raise ValueError(f"{variable.name}: {slots} slots isn't 31 days of slots")
+    day_slots = None if slots is None else slots // 31
+    if variable.coverage and day_slots != 24:
+        raise ValueError(
+            f"{variable.name}: a coverage rule needs hourly data (744 slots), not "
+            f"{'a ragged variable' if slots is None else f'{slots} slots'}"
+        )
     return Settings(
         lower=variable.lower_bound if variable.lower_bounded else None,
         upper=variable.upper_bound if variable.upper_bounded else None,
@@ -285,7 +326,27 @@ def settings_for(variable, plan) -> Settings:
         distinct_per_term=plan.distinct_per_term,
         term_counts=plan.term_counts,
         seed=plan.seed,
+        day_slots=day_slots,
+        min_days=variable.min_days,
+        max_gap_hours=variable.max_gap_hours,
     )
+
+
+def _longest_gap(present: jax.Array) -> jax.Array:
+    """Each row's longest run of False in a day of hours, wrapping at midnight.
+
+    Args:
+        present: bool (B, 24), the hours of the day with any value.
+
+    Returns:
+        jax.Array: int32 (B,), from 0 (every hour has values) to 24 (none has).
+    """
+    empty = jnp.concatenate([~present, ~present], axis=1)
+    run = longest = jnp.zeros(present.shape[0], dtype=jnp.int32)
+    for hour in range(empty.shape[1]):
+        run = jnp.where(empty[:, hour], run + 1, 0)
+        longest = jnp.maximum(longest, run)
+    return jnp.minimum(longest, present.shape[1])
 
 
 def dummy_quantiles(settings: Settings) -> jax.Array:
@@ -348,16 +409,31 @@ def prepare(values: jax.Array, group_id: jax.Array, settings: Settings) -> Prepa
     else:
         near = jnp.abs(v - settings.floor) <= settings.resolution / 2
         at_floor = (near & valid).sum(axis=1).astype(jnp.int32)
-    skip = jnp.where(
-        group_id == PADDING,
-        Skip.PADDING,
-        jnp.where(
+    sparse = jnp.zeros(v.shape[0], dtype=bool)
+    if settings.day_slots is None:
+        days = jnp.full_like(n, -1)
+    else:
+        # A dense month's slot is (day - 1) * day_slots + hour
+        by_day = valid.reshape(v.shape[0], -1, settings.day_slots)
+        days = by_day.any(axis=2).sum(axis=1).astype(jnp.int32)
+        if settings.min_days is not None:
+            sparse |= days < settings.min_days
+        if settings.max_gap_hours is not None:
+            sparse |= _longest_gap(by_day.any(axis=1)) > settings.max_gap_hours
+    skip = jnp.select(
+        [
+            group_id == PADDING,
             n < settings.min_count,
+            sparse,
+            distinct < settings.min_distinct,
+        ],
+        [
+            Skip.PADDING,
             Skip.TOO_FEW_VALUES,
-            jnp.where(
-                distinct < settings.min_distinct, Skip.TOO_FEW_DISTINCT, Skip.FITTED
-            ),
-        ),
+            Skip.TOO_LITTLE_COVERAGE,
+            Skip.TOO_FEW_DISTINCT,
+        ],
+        Skip.FITTED,
     ).astype(jnp.int32)
     noise = (
         jax.vmap(lambda g: _noise(g, v.shape[1], settings.seed))(group_id)
@@ -379,4 +455,4 @@ def prepare(values: jax.Array, group_id: jax.Array, settings: Settings) -> Prepa
     eligible = distinct[:, None] >= settings.distinct_per_term * terms[None, :]
     # A row that isn't fit still needs one eligible term count, so selection is defined
     eligible = eligible.at[:, 0].set(eligible[:, 0] | ~fitted[:, 0])
-    return Prepared(x, n, distinct, at_floor, skip, eligible)
+    return Prepared(x, n, distinct, at_floor, skip, eligible, days)

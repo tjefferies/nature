@@ -296,7 +296,7 @@ def fit_unit(
 
     plan, name = config.plan, unit["variable"]
     variable = plan.datasets[config.dataset].variables[name]
-    settings = prepare.settings_for(variable, plan)
+    settings = prepare.settings_for(variable, plan, reader.slots(store, name))
     params = variable.params(plan.term_counts[0])
     dummy = prepare.dummy_quantiles(settings)
     first_year = reader.first_year(store)

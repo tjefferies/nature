@@ -17,9 +17,22 @@ from ..fit.prepare import Prepared, Rows, Skip
 KS_BINS = 1000
 ITERATION_BINS = 64
 SIZE_BINS = 24
+# Days of a month with values, 0 to 31; values per such day, 0 to 24 (hourly)
+DAY_BINS, PER_DAY_BINS = 32, 25
 STEPS = ("read", "prepare", "fit", "write")
 SKIPS = {int(s): s.name.lower() for s in Skip if s != Skip.FITTED and s != Skip.PADDING}
 SKIPS[int(Certification.NOT_CERTIFIED)] = "not_certified"
+# Each real group's outcome: fitted, or why not
+OUTCOMES = ("fitted", *SKIPS.values())
+
+
+def _histograms(keys, bins: int) -> dict[str, list[int]]:
+    return {k: [0] * bins for k in keys}
+
+
+def _size_bins(n: np.ndarray) -> np.ndarray:
+    """Each value count's histogram bin: its power of two, rounded up."""
+    return np.minimum(np.ceil(np.log2(np.maximum(n, 1))).astype(int), SIZE_BINS - 1)
 
 
 @dataclasses.dataclass
@@ -38,6 +51,12 @@ class VariableStats:
         ks: A histogram of the chosen fits' KS distances, KS_BINS bins on [0, 1].
         iterations: A histogram of Feasible iterations at the chosen term count.
         sizes: A histogram of fitted groups' value counts, by power of two.
+        sizes_skipped: The same, for groups not fit, by reason.
+        days: For dense data, a histogram of groups' days with values (0 to 31),
+            by outcome: "fitted", or a reason the group wasn't fit.
+        per_day: For dense data, a histogram of groups' values per day with
+            values, rounded (0 to 24), by outcome. For hourly data, 24 is a station
+            reporting every hour, 8 every 3 hours, 4 every 6.
         values: Values in fitted groups.
         kept: Values after the read filter, in every group.
         raw_values: Values before the read filter, in every group.
@@ -60,6 +79,15 @@ class VariableStats:
         default_factory=lambda: [0] * (ITERATION_BINS + 1)
     )
     sizes: list[int] = dataclasses.field(default_factory=lambda: [0] * SIZE_BINS)
+    sizes_skipped: dict[str, list[int]] = dataclasses.field(
+        default_factory=lambda: _histograms(SKIPS.values(), SIZE_BINS)
+    )
+    days: dict[str, list[int]] = dataclasses.field(
+        default_factory=lambda: _histograms(OUTCOMES, DAY_BINS)
+    )
+    per_day: dict[str, list[int]] = dataclasses.field(
+        default_factory=lambda: _histograms(OUTCOMES, PER_DAY_BINS)
+    )
     values: int = 0
     kept: int = 0
     raw_values: int = 0
@@ -120,10 +148,28 @@ class VariableStats:
         self.iterations = _add(
             self.iterations, np.bincount(clipped, minlength=ITERATION_BINS + 1)
         )
-        size_bin = np.minimum(
-            np.ceil(np.log2(np.maximum(n[fitted], 1))).astype(int), SIZE_BINS - 1
+        self.sizes = _add(
+            self.sizes, np.bincount(_size_bins(n[fitted]), minlength=SIZE_BINS)
         )
-        self.sizes = _add(self.sizes, np.bincount(size_bin, minlength=SIZE_BINS))
+        days = np.asarray(prepared.days)
+        timed = real & (days >= 0)
+        per_day = np.minimum(
+            np.rint(n / np.maximum(days, 1)).astype(int), PER_DAY_BINS - 1
+        )
+        for code, name in ((int(Skip.FITTED), "fitted"), *SKIPS.items()):
+            mine = real & (skip == code)
+            if code != Skip.FITTED:
+                self.sizes_skipped[name] = _add(
+                    self.sizes_skipped[name],
+                    np.bincount(_size_bins(n[mine]), minlength=SIZE_BINS),
+                )
+            self.days[name] = _add(
+                self.days[name], np.bincount(days[mine & timed], minlength=DAY_BINS)
+            )
+            self.per_day[name] = _add(
+                self.per_day[name],
+                np.bincount(per_day[mine & timed & (days > 0)], minlength=PER_DAY_BINS),
+            )
         self.values += int(n[fitted].sum())
         self.kept += int(n[real].sum())
         self.raw_values += int(rows.raw_count[real].sum())
@@ -147,7 +193,8 @@ class VariableStats:
             if isinstance(a, int):
                 value = a + b
             elif isinstance(a, dict):
-                value = {k: a.get(k, 0) + b.get(k, 0) for k in sorted(set(a) | set(b))}
+                # Counts, or histograms (lists), by key; a key one side lacks is zero
+                value = {k: _plus(a.get(k), b.get(k)) for k in sorted(set(a) | set(b))}
             else:
                 value = _add(a, b) if a and b else list(a or b)
             setattr(merged, field.name, value)
@@ -165,6 +212,14 @@ class VariableStats:
 
 def _add(a, b) -> list[int]:
     return [int(x) + int(y) for x, y in zip(a, b, strict=True)]
+
+
+def _plus(a, b):
+    """Two counts' or two histograms' sum, where either may be missing (None)."""
+    if a is None or b is None:
+        only = b if a is None else a
+        return list(only) if isinstance(only, list) else only
+    return _add(a, b) if isinstance(a, list) else a + b
 
 
 def percentile(

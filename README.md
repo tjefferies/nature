@@ -101,6 +101,15 @@ uv run --project data -m data copy epa --run         # staging to the transforme
   - **Skipped groups:** a group needs the variable's minimum count of values, and at
     least 6 distinct values. Otherwise it's skipped and counted, as are OISST's
     sea-ice months, a single repeated −1.8 °C.
+  - **Coverage (ISD):** an hourly month must also cover the month. It needs values on
+    20 of its days, and no stretch of the day longer than 6 hours may be empty on
+    every day (hours wrap at midnight). So months from stations that report every 3
+    or 6 hours are fit, and months observed only in daytime aren't, whatever their
+    count. ISD's minimum count is 80: 20 days at 4 values a day. Before this rule,
+    ISD needed 480 values, and half its station-months were skipped.
+  - **What's skipped:** for each variable, the report counts groups by outcome (fit,
+    or why not), by days with values and, for hourly data, by values per day with
+    values. 24 is hourly reporting, 8 every 3 hours, 4 every 6.
   - **Term counts:** a term count is eligible only with 2 distinct values per term.
 - **Empty location-months:** those with no values at all, such as a station's months
   outside its record, aren't groups and cost nothing.

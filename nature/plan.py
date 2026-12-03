@@ -34,6 +34,12 @@ class VariablePlan:
         min_count: The fewest values a group needs to be fit.
         floor: A value that marks a point mass, such as OISST's -1.8 °C under sea
             ice; groups at it are counted.
+        min_days: For hourly data, the fewest days of the month with values that a
+            group needs (the plan's ``coverage.min_days``), or None.
+        max_gap_hours: For hourly data, the longest stretch of the day, in hours,
+            that may have no values on any day of the month (``coverage.max_gap_hours``),
+            or None. 6 lets in stations that report every 6 hours, and keeps out
+            months observed only in daytime.
     """
 
     name: str
@@ -43,6 +49,13 @@ class VariablePlan:
     resolution: float
     min_count: int
     floor: float | None
+    min_days: int | None = None
+    max_gap_hours: int | None = None
+
+    @property
+    def coverage(self) -> bool:
+        """Whether a group must also cover its month: hourly data only."""
+        return self.min_days is not None or self.max_gap_hours is not None
 
     @property
     def lower_bounded(self) -> bool:
@@ -148,6 +161,20 @@ def _variable(dataset: str, name: str, spec: dict) -> VariablePlan:
         boundedness in BOUNDEDNESS,
         f"{where}: boundedness must be one of {', '.join(BOUNDEDNESS)}",
     )
+    coverage = spec.get("coverage") or {}
+    _require(
+        isinstance(coverage, dict) and set(coverage) <= {"min_days", "max_gap_hours"},
+        f"{where}: coverage takes min_days and max_gap_hours",
+    )
+    min_days, max_gap = coverage.get("min_days"), coverage.get("max_gap_hours")
+    _require(
+        min_days is None or (type(min_days) is int and 1 <= min_days <= 31),
+        f"{where}: coverage.min_days must be 1 to 31",
+    )
+    _require(
+        max_gap is None or (type(max_gap) is int and 0 <= max_gap <= 23),
+        f"{where}: coverage.max_gap_hours must be 0 to 23",
+    )
     variable = VariablePlan(
         name=name,
         boundedness=boundedness,
@@ -156,6 +183,8 @@ def _variable(dataset: str, name: str, spec: dict) -> VariablePlan:
         resolution=float(spec.get("resolution", 0.0)),
         min_count=int(spec.get("min_count", 0)),
         floor=None if spec.get("floor") is None else float(spec["floor"]),
+        min_days=min_days,
+        max_gap_hours=max_gap,
     )
     if variable.lower_bounded:
         _require("lower_bound" in spec, f"{where}: {boundedness} needs a lower_bound")

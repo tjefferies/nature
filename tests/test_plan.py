@@ -9,6 +9,12 @@ from absl.testing import absltest
 from nature import plan
 
 
+def _at(raw: dict, path: tuple[str, ...]) -> dict:
+    for key in path:
+        raw = raw[key]
+    return raw
+
+
 class PlanTest(absltest.TestCase):
     """The shipped plans load, and bad plans fail with a clear message."""
 
@@ -94,6 +100,22 @@ class PlanTest(absltest.TestCase):
         self._fails(lambda r: r.pop("batch_groups"), "batch_groups is missing")
         for chunk in (0, 48000, 65536.0, "65536", True):
             self._fails(lambda r, c=chunk: r.update(chunk_size=c), "power of two")
+        isd = ("datasets", "isd", "variables", "air_temperature")
+        for coverage, message in (
+            ({"min_days": 0}, "min_days must be 1 to 31"),
+            ({"min_days": 20.0}, "min_days must be 1 to 31"),
+            ({"max_gap_hours": 24}, "max_gap_hours must be 0 to 23"),
+            ({"min_hours": 4}, "coverage takes"),
+        ):
+            self._fails(lambda r, c=coverage: _at(r, isd).update(coverage=c), message)
+
+    def test_coverage(self):
+        """ISD needs coverage of its month; a variable without a rule needs none."""
+        loaded = plan.load()
+        isd = loaded.datasets["isd"].variables["air_temperature"]
+        self.assertEqual((isd.min_days, isd.max_gap_hours), (20, 6))
+        self.assertTrue(isd.coverage)
+        self.assertFalse(loaded.datasets["epa"].variables["ozone"].coverage)
 
 
 if __name__ == "__main__":

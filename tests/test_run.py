@@ -12,11 +12,13 @@ import time
 from pathlib import Path
 from unittest import mock
 
+import numpy as np
 from absl.testing import absltest
 
 from nature import __main__ as entry
 from nature import plan as plans
 from nature.data import reader, sample
+from nature.fit import fallback, prepare
 from nature.fitsdb import query, schema
 from nature.run import merge, stats, units, worker
 from tests.stores import SampleStores
@@ -117,6 +119,59 @@ class StatsTest(absltest.TestCase):
         self.assertEqual(merged.usable, {"2023": 1, "2024": 2})
         again = stats.VariableStats.from_json(json.loads(json.dumps(merged.to_json())))
         self.assertEqual(again, merged)
+
+    def test_outcome_histograms(self):
+        """Sizes, days and values per day are counted by outcome, and merge.
+
+        A unit record from before these histograms merges with a new one.
+        """
+        fitted, few, sparse = (
+            prepare.Skip.FITTED,
+            prepare.Skip.TOO_FEW_VALUES,
+            prepare.Skip.TOO_LITTLE_COVERAGE,
+        )
+        skip = np.array([fitted, few, sparse, fitted, prepare.Skip.PADDING], np.int32)
+        n = np.array([720, 50, 240, 200, 0], np.int32)
+        days = np.array([30, 10, 15, 25, 0], np.int32)
+        count = len(skip)
+        rows = prepare.Rows(
+            np.zeros((count, 1)),
+            np.arange(count),
+            np.zeros(count, np.int64),
+            np.zeros(count, np.int64),
+            n,
+            count - 1,
+        )
+        zeros = np.zeros(count, np.int32)
+        prepared = prepare.Prepared(
+            None, n, zeros, zeros, skip, np.ones((count, 2), bool), days
+        )
+        fits = fallback.Fits(
+            num_terms=np.full(count, 3, np.int32),
+            method=np.zeros(count, np.uint8),
+            coefficients=np.zeros((count, 5)),
+            ks=np.zeros(count),
+            ks_by_terms=np.zeros((count, 2)),
+            ols_feasible=np.ones((count, 2), bool),
+            iterations=np.zeros((count, 2), np.int32),
+            skip=skip,
+        )
+        s = stats.VariableStats()
+        s.add_batch(rows, prepared, fits, (3, 5), 2000)
+        self.assertEqual(s.sizes_skipped["too_few_values"][6], 1)  # 50: 33 to 64
+        self.assertEqual(s.sizes_skipped["too_little_coverage"][8], 1)  # 240
+        self.assertEqual((s.days["fitted"][30], s.days["fitted"][25]), (1, 1))
+        self.assertEqual(s.days["too_little_coverage"][15], 1)
+        self.assertEqual((s.per_day["fitted"][24], s.per_day["fitted"][8]), (1, 1))
+        self.assertEqual(s.per_day["too_few_values"][5], 1)
+        self.assertEqual(sum(map(sum, s.days.values())), 4)  # padding isn't counted
+        old = s.to_json()
+        for key in ("sizes_skipped", "days", "per_day"):
+            del old[key]
+        del old["skipped"]["too_little_coverage"]
+        merged = s.merge(stats.VariableStats.from_json(old))
+        self.assertEqual(merged.days["fitted"][30], 1)
+        self.assertEqual(merged.skipped["too_little_coverage"], 1)
 
     def test_percentile(self):
         """A percentile is its bin's upper edge; an empty histogram has none."""

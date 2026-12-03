@@ -138,6 +138,9 @@ def _facts(total: stats_.VariableStats, filtered: bool) -> dict[str, Any]:
             for q in (5, 50, 95)
         },
         "sizes": total.sizes,
+        "sizes_skipped": total.sizes_skipped,
+        "days": total.days,
+        "per_day": total.per_day,
         "mass_on_bound": (1 - total.kept / total.raw_values)
         if filtered and total.raw_values
         else 0.0,
@@ -264,6 +267,8 @@ def collect(
                     "resolution",
                     "min_count",
                     "floor",
+                    "min_days",
+                    "max_gap_hours",
                 )
             },
         }
