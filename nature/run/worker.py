@@ -24,6 +24,7 @@ import logging
 import os
 import queue
 import shutil
+import socket
 import threading
 import time
 from collections.abc import Iterator
@@ -132,30 +133,47 @@ def unit_document(config: Config, store) -> dict:
     }
 
 
+def pod_identity() -> str:
+    """This container's pod: Runpod's pod ID, or the host name, which a restart keeps."""
+    return os.environ.get("RUNPOD_POD_ID") or socket.gethostname()
+
+
 def count_start(config: Config) -> str | None:
-    """Count this start; past MAX_STARTS, the reason to stop.
+    """Count this start; past MAX_STARTS starts of this pod, the reason to stop.
+
+    Only this pod's own starts count: Runpod restarts a pod whose container exits or
+    runs out of memory, and a pod that keeps doing so should stop. A resumed run's new
+    pod (``launch run --run-id``) has the same index but its own count.
 
     Returns:
         str | None: Why the pod should stop, or None to carry on.
     """
     path = units_.run_dir(config.fits, config.run) / f"starts-{config.pod}.json"
     starts = json.loads(path.read_text())["starts"] if path.is_file() else []
-    starts.append(utc_now())
+    me = pod_identity()
+    starts.append({"at": utc_now(), "pod_id": me})
     units_._write_atomic(path, json.dumps({"starts": starts}))
-    if len(starts) > 1:
-        log.warning(
-            "start %d of pod %d for this run (at most %d); the earlier ones began at %s. "
-            "A restart means an earlier start crashed or ran out of memory: see their "
-            "lines above in this log",
-            len(starts),
+    # Before pod IDs were recorded, a start was just its time: another pod's, here
+    mine = [s for s in starts if isinstance(s, dict) and s.get("pod_id") == me]
+    others = [s if isinstance(s, str) else s["at"] for s in starts if s not in mine]
+    if others:
+        log.info(
+            "pod %d of this run ran before, on other pods (the run was resumed), from "
+            "%s; their lines are earlier in this pod's log on the fits volume",
             config.pod,
-            MAX_STARTS,
-            ", ".join(starts[:-1]),
+            ", ".join(others),
         )
-    if len(starts) > MAX_STARTS:
+    if len(mine) > 1:
+        log.warning(
+            "restart %d of this pod (it stops after %d starts): its last start crashed "
+            "or ran out of memory; see the lines before this start in the log",
+            len(mine) - 1,
+            MAX_STARTS,
+        )
+    if len(mine) > MAX_STARTS:
         return (
-            f"this pod has started {len(starts)} times for run {config.run}; the earlier "
-            "starts most likely ran out of memory (see the container log)"
+            f"this pod has started {len(mine)} times for run {config.run}; the earlier "
+            "starts most likely crashed or ran out of memory (see the log)"
         )
     return None
 
@@ -223,6 +241,43 @@ def _peak_bytes() -> int | None:
     return stats.get("peak_bytes_in_use")
 
 
+class _Progress:
+    """A unit's progress, logged every PROGRESS_S by a thread while the unit runs.
+
+    A thread, not the fitting loop, so that the log shows the unit is alive while one
+    batch takes minutes, as it does while XLA compiles a batch shape it hasn't seen.
+    The loop updates the counts; the thread only reads them.
+    """
+
+    def __init__(self, unit_id: str, every: float | None = None):
+        """Count from now; ``every`` defaults to PROGRESS_S."""
+        self.unit_id, self.every = unit_id, every or PROGRESS_S
+        self.began = time.time()
+        self.reader_batches = self.row_batches = self.fits = 0
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._log_until_stopped, daemon=True)
+
+    def _log_until_stopped(self) -> None:
+        while not self._stop.wait(self.every):
+            log.info(
+                "unit %s: %d reader batches (%d row batches) done, %s fits so far, "
+                "%s in",
+                self.unit_id,
+                self.reader_batches,
+                self.row_batches,
+                f"{self.fits:,}",
+                logs.duration(time.time() - self.began),
+            )
+
+    def __enter__(self) -> "_Progress":
+        self._thread.start()
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self._stop.set()
+        self._thread.join()
+
+
 def fit_unit(
     config: Config, store, unit: dict, codes: dict[str, int], groups: dict | None
 ) -> dict:
@@ -251,57 +306,56 @@ def fit_unit(
     config.scratch.mkdir(parents=True, exist_ok=True)
     local = config.scratch / f"{unit['id']}.sst"
     writer, entries, began = None, 0, time.time()
-    batches, noted = 0, began
-    for batch in _prefetch(_batches(store, unit, codes[name], plan, groups), seconds):
-        if time.time() - noted >= PROGRESS_S:
-            noted = time.time()
-            log.info(
-                "unit %s: %d reader batches, %s fits so far, %s in",
-                unit["id"],
-                batches,
-                f"{entries:,}",
-                logs.duration(noted - began),
-            )
-        batches += 1
-        records: list[tuple[bytes, bytes]] = []
-        for rows in batch:
-            t = time.perf_counter()
-            prepared = jax.block_until_ready(
-                prepare.prepare(rows.values, rows.group_id, settings)
-            )
-            seconds["prepare"] += time.perf_counter() - t
-            t = time.perf_counter()
-            fits = fallback.fit_batch(prepared, params, plan.term_counts, dummy)
-            seconds["fit"] += time.perf_counter() - t
-            t = time.perf_counter()
-            fitted = stats.add_batch(rows, prepared, fits, plan.term_counts, first_year)
-            if fitted.any():
-                keys = schema.encode_keys(
-                    codes[name], rows.location[fitted], rows.month[fitted]
+    with _Progress(unit["id"]) as progress:
+        for batch in _prefetch(
+            _batches(store, unit, codes[name], plan, groups), seconds
+        ):
+            records: list[tuple[bytes, bytes]] = []
+            for rows in batch:
+                t = time.perf_counter()
+                prepared = jax.block_until_ready(
+                    prepare.prepare(rows.values, rows.group_id, settings)
                 )
-                values = schema.encode_values(
-                    num_terms=fits.num_terms[fitted],
-                    method=fits.method[fitted],
-                    boundedness=variable.boundedness,
-                    lower=variable.lower_bound,
-                    upper=variable.upper_bound,
-                    ks=fits.ks[fitted],
-                    n=np.asarray(prepared.n)[fitted],
-                    ks_by_terms=fits.ks_by_terms[fitted],
-                    ols_feasible=fits.ols_feasible[fitted],
-                    coefficients=fits.coefficients[fitted],
+                seconds["prepare"] += time.perf_counter() - t
+                t = time.perf_counter()
+                fits = fallback.fit_batch(
+                    prepared, params, plan.term_counts, dummy, plan.chunk_size
                 )
-                records += zip(keys, values, strict=True)
+                seconds["fit"] += time.perf_counter() - t
+                t = time.perf_counter()
+                fitted = stats.add_batch(
+                    rows, prepared, fits, plan.term_counts, first_year
+                )
+                if fitted.any():
+                    keys = schema.encode_keys(
+                        codes[name], rows.location[fitted], rows.month[fitted]
+                    )
+                    values = schema.encode_values(
+                        num_terms=fits.num_terms[fitted],
+                        method=fits.method[fitted],
+                        boundedness=variable.boundedness,
+                        lower=variable.lower_bound,
+                        upper=variable.upper_bound,
+                        ks=fits.ks[fitted],
+                        n=np.asarray(prepared.n)[fitted],
+                        ks_by_terms=fits.ks_by_terms[fitted],
+                        ols_feasible=fits.ols_feasible[fitted],
+                        coefficients=fits.coefficients[fitted],
+                    )
+                    records += zip(keys, values, strict=True)
+                seconds["write"] += time.perf_counter() - t
+                progress.row_batches += 1
+            t = time.perf_counter()
+            records.sort()
+            if records and writer is None:
+                writer = SstFileWriter(options=schema.options())
+                writer.open(str(local))
+            for key, value in records:
+                writer[key] = value
+            entries += len(records)
             seconds["write"] += time.perf_counter() - t
-        t = time.perf_counter()
-        records.sort()
-        if records and writer is None:
-            writer = SstFileWriter(options=schema.options())
-            writer.open(str(local))
-        for key, value in records:
-            writer[key] = value
-        entries += len(records)
-        seconds["write"] += time.perf_counter() - t
+            progress.reader_batches += 1
+            progress.fits = entries
     if writer is not None:
         writer.finish()
         target = units_.sst_path(config.fits, config.run, unit["id"])

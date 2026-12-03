@@ -1,7 +1,7 @@
 # nature
 
 A metalog fit to every location-month of five real datasets, at scale, on rented GPUs,
-with [metalog-jax](https://github.com/tjefferies/metalog_jax) 3.0.0.
+with [metalog-jax](https://github.com/tjefferies/metalog_jax) 3.0.2.
 The results, with a data preview, a sample fit and a sample location's monthly series
 for each dataset, go in `REPORT.md`, generated after each dataset's run.
 
@@ -152,7 +152,7 @@ The fits volume costs $0.07 per GB per month while it exists.
 ## Setup and tests
 
 ```sh
-make install     # uv sync: nature, metalog-jax 3.0.0 from PyPI, and the dev group
+make install     # uv sync: nature, metalog-jax 3.0.2 from PyPI, and the dev group
 make ci          # format check, lint, the tests, and data/'s tests
 ```
 
@@ -171,6 +171,6 @@ the launcher's tests use a fake client.
 | `nature/report/` | The report bundle (on the merge pod) and `REPORT.md` (on the laptop) |
 | `nature/launch/` | The Runpod launcher |
 | `nature/shared/` | Helpers copied from metalog-jax's GPU benchmark: Runpod's API, the results server, the run manifest and the charts' theme |
-| `nature/plan.json` | Per-variable settings, batch sizes and estimates; `plan.local.json` for the sample stores |
+| `nature/plan.json` | Per-variable settings, batch sizes, the Feasible solver's chunk size and estimates; `plan.local.json` for the sample stores |
 | `data/` | Downloading the datasets and transforming them to zarr: its own uv project, with its own tests |
 | `docs/` | The plan, the task list and the PR draft this repository started from |

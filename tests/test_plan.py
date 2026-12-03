@@ -36,6 +36,12 @@ class PlanTest(absltest.TestCase):
         self.assertEqual(params.boundedness.name, "STRICTLY_LOWER_BOUND")
         self.assertEqual(params.method.name, "Feasible")
         self.assertEqual(loaded.datasets["oisst"].variables["sst"].floor, -1.8)
+        self.assertEqual(loaded.chunk_size, 65536)
+
+    def test_chunk_size_is_optional(self):
+        """Without chunk_size, the solver uses metalog-jax's default (None here)."""
+        self.raw.pop("chunk_size")
+        self.assertIsNone(plan.from_dict(self.raw).chunk_size)
 
     def test_local_plan(self):
         """plan.local.json points at the sample stores."""
@@ -86,6 +92,8 @@ class PlanTest(absltest.TestCase):
             "no such variable",
         )
         self._fails(lambda r: r.pop("batch_groups"), "batch_groups is missing")
+        for chunk in (0, 48000, 65536.0, "65536", True):
+            self._fails(lambda r, c=chunk: r.update(chunk_size=c), "power of two")
 
 
 if __name__ == "__main__":

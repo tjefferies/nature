@@ -248,7 +248,7 @@ class ShardingTest(absltest.TestCase):
         self.assertEqual(status["state"], "stopped")
         self.assertIn("started 4 times", status["reason"])
         text = "\n".join(logged.output)
-        self.assertIn("start 2 of pod 0", text)
+        self.assertIn("restart 1 of this pod", text)
         self.assertIn(
             "ERROR:nature.worker:stopping: this pod has started 4 times", text
         )
@@ -266,6 +266,46 @@ class ShardingTest(absltest.TestCase):
         self.assertRegex(text, r"unit \S+ \(\w+, [\d,]+ groups\): starting, 1 of \d+")
         self.assertRegex(text, r"unit \S+: done in \w+, [\d,]+ fits")
         self.assertIn("stopping before unit", text)
+
+    def test_a_resumed_runs_new_pod_counts_only_its_own_starts(self):
+        """Starts on other pods (a resumed run) are reported, not counted."""
+        config = worker.Config.from_environment(
+            _env(self.root, "resumed", "dense_sample", 0, 1)
+        )
+        path = units.run_dir(config.fits, "resumed") / "starts-0.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        earlier = [
+            "2026-12-01T02:25:51+00:00",  # recorded before pod IDs were
+            {"at": "2026-12-01T03:00:00+00:00", "pod_id": "old1"},
+            {"at": "2026-12-01T04:00:00+00:00", "pod_id": "old2"},
+        ]
+        path.write_text(json.dumps({"starts": earlier}))
+        with (
+            mock.patch.dict(os.environ, {"RUNPOD_POD_ID": "new"}),
+            self.assertLogs("nature.worker", "INFO") as logged,
+        ):
+            self.assertIsNone(worker.count_start(config))
+            text = "\n".join(logged.output)
+            self.assertIn("ran before, on other pods", text)
+            self.assertIn("2026-12-01T02:25:51+00:00", text)
+            self.assertNotIn("restart", text)
+            # Its own restarts still count
+            for _ in range(worker.MAX_STARTS - 1):
+                self.assertIsNone(worker.count_start(config))
+            self.assertIn("started 4 times", worker.count_start(config))
+        self.assertIn("restart 3 of this pod", "\n".join(logged.output))
+
+    def test_progress_is_logged_while_a_batch_takes_long(self):
+        """The progress thread logs on a clock, not between batches."""
+        progress = worker._Progress("u1", every=0.01)
+        progress.reader_batches, progress.row_batches, progress.fits = 2, 5, 1234
+        with self.assertLogs("nature.worker", "INFO") as logged:
+            with progress:
+                time.sleep(0.1)
+        self.assertIn(
+            "unit u1: 2 reader batches (5 row batches) done, 1,234 fits so far",
+            "\n".join(logged.output),
+        )
 
 
 class EntryTest(absltest.TestCase):

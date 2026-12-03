@@ -1404,7 +1404,7 @@ wheels = [
 
 [[package]]
 name = "metalog-jax"
-version = "3.0.0"
+version = "3.0.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "chex" },
@@ -1412,9 +1412,9 @@ dependencies = [
     { name = "jax" },
     { name = "plotly" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/2a/ee/802e3a1792bf487af2be496cb1924a32694594ad79a4f00a1173f8bdffa7/metalog_jax-3.0.0.tar.gz", hash = "sha256:ba7add2bad22d9d9b7a134f721250182d6aa62d5daa5ac8f2e73a465ee119325", size = 142122, upload-time = "2026-11-30T05:34:03.304Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/22/d5/6c78b6f70b45ec177e11740d4572d453c4231849e9642dbfc8dc10ed12a4/metalog_jax-3.0.2.tar.gz", hash = "sha256:4c68d0241e711bc565e526f37f1d62b0639b09c324fd62e47a185aa474665600", size = 144665, upload-time = "2026-12-03T00:45:00.989Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/0e/c0/a0e6be7944d7cb18489ee83c546164f18112f9252c8f981d88984b246ee0/metalog_jax-3.0.0-py3-none-any.whl", hash = "sha256:6d185017771fcfdc429dc9c8e659efdffe6cee16cfed306a462f7cc264aa6657", size = 120440, upload-time = "2026-11-30T05:34:01.717Z" },
+    { url = "https://files.pythonhosted.org/packages/ae/f0/c79d653380e2ac8912137b85d06f5ee034a087755a6bdc30c6e9cac9d36e/metalog_jax-3.0.2-py3-none-any.whl", hash = "sha256:5048e34c80d344ff73d96f0119d519ca27aa342c206ce4582c753694ca8a1859", size = 122455, upload-time = "2026-12-03T00:44:59.615Z" },
 ]
 
 [package.optional-dependencies]
@@ -1783,8 +1783,8 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "metalog-jax", specifier = "==3.0.0" },
-    { name = "metalog-jax", extras = ["gpu"], marker = "extra == 'gpu'", specifier = "==3.0.0" },
+    { name = "metalog-jax", specifier = "==3.0.2" },
+    { name = "metalog-jax", extras = ["gpu"], marker = "extra == 'gpu'", specifier = "==3.0.2" },
     { name = "numcodecs", specifier = "==0.17.1" },
     { name = "rocksdict", specifier = "==0.3.29" },
     { name = "zarr", specifier = "==3.4.2" },

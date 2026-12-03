@@ -1,9 +1,12 @@
 # Copyright: Travis Jefferies 2026
 """Tests for the Feasible grid, per-group selection, and isolating uncertified fits."""
 
+from unittest import mock
+
 import numpy as np
 from absl.testing import absltest
 from jax.experimental import checkify
+from metalog_jax.feasibility.a_star import DEFAULT_CHUNK_SIZE
 from metalog_jax.metalog import Metalog
 from metalog_jax.utils import DEFAULT_Y
 
@@ -36,6 +39,7 @@ class FitBatchTest(SampleStores):
             RAIN.params(5),
             LOCAL.term_counts,
             prepare.dummy_quantiles(SETTINGS),
+            LOCAL.chunk_size,
         )
         cls.fitted = cls.fits.skip == prepare.Skip.FITTED
 
@@ -72,6 +76,18 @@ class FitBatchTest(SampleStores):
     def test_skips_pass_through(self):
         """Rows prepare skipped keep their reason; nothing is marked uncertified."""
         np.testing.assert_array_equal(self.fits.skip, np.asarray(self.prepared.skip))
+
+
+class ChunkSizeTest(absltest.TestCase):
+    """The plan's chunk size reaches the solver."""
+
+    def test_chunk_size_reaches_fit_grid(self):
+        """A plan's chunk size is passed on; None means metalog-jax's default."""
+        x = np.zeros((4, len(DEFAULT_Y)))
+        for given, passed in ((1024, 1024), (None, DEFAULT_CHUNK_SIZE)):
+            with mock.patch.object(fallback, "fit_grid") as fit_grid:
+                fallback._grid(x, RAIN.params(5), LOCAL.term_counts, given)
+            self.assertEqual(fit_grid.call_args.kwargs["chunk_size"], passed)
 
 
 class BisectionTest(absltest.TestCase):

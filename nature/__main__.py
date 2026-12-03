@@ -24,6 +24,7 @@ import os
 import shutil
 import sys
 import time
+from importlib import metadata
 from pathlib import Path
 
 import jax
@@ -86,12 +87,14 @@ def _log_start(config: worker.Config, role: str) -> None:
         config.gpu,
     )
     log.info(
-        "%s (commit %s); JAX %s on %s; plan %s",
+        "%s (commit %s); JAX %s, metalog-jax %s on %s; plan %s, solver chunks of %s",
         f"image {build['version']}" if build.get("version") else "no image",
         (build.get("git_sha") or "unknown")[:12],
         jax.__version__,
+        metadata.version("metalog-jax"),
         ", ".join(f"{d.platform}:{d.device_kind}" for d in jax.devices()),
         config.plan.sha256[:12],
+        config.plan.chunk_size or "metalog-jax's default",
     )
     if config.deadline is not None:
         log.info(

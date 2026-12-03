@@ -7,7 +7,7 @@ requires-python = ">=3.12"
 # Pinned, since the image is rebuilt rarely. zarr 3.4 and numcodecs 0.17 need
 # Python 3.12 or later; the image has 3.13.
 dependencies = [
-    "metalog-jax==3.0.0",
+    "metalog-jax==3.0.2",
     "numcodecs==0.17.1",
     "rocksdict==0.3.29",
     "zarr==3.4.2",
@@ -15,7 +15,7 @@ dependencies = [
 
 [project.optional-dependencies]
 # JAX with CUDA 12, through metalog-jax's own extra: what the image installs
-gpu = ["metalog-jax[gpu]==3.0.0"]
+gpu = ["metalog-jax[gpu]==3.0.2"]
 
 [dependency-groups]
 dev = [

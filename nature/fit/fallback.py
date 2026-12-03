@@ -23,6 +23,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 from jax.experimental import checkify
+from metalog_jax.feasibility.a_star import DEFAULT_CHUNK_SIZE
 from metalog_jax.grid_search import fit_grid
 from metalog_jax.utils import DEFAULT_Y
 
@@ -62,14 +63,23 @@ class Fits(NamedTuple):
     skip: np.ndarray
 
 
-def _grid(x: jax.Array, params, term_counts: tuple[int, ...]):
+def _grid(
+    x: jax.Array, params, term_counts: tuple[int, ...], chunk_size: int | None = None
+):
     """The Feasible grid on a batch.
 
     y is broadcast to x's shape: with a 1-D y and a batched x, the Feasible grid
-    can't index y's rows.
+    can't index y's rows. ``chunk_size`` None is metalog-jax's default.
     """
     y = jnp.broadcast_to(jnp.asarray(DEFAULT_Y, dtype=x.dtype), x.shape)
-    return fit_grid(x, y, params, num_terms=list(term_counts), on_infeasible="flag")
+    return fit_grid(
+        x,
+        y,
+        params,
+        num_terms=list(term_counts),
+        on_infeasible="flag",
+        chunk_size=chunk_size or DEFAULT_CHUNK_SIZE,
+    )
 
 
 @jax.jit
@@ -120,7 +130,11 @@ def _uncertified(
 
 
 def fit_batch(
-    prepared: Prepared, params, term_counts: tuple[int, ...], dummy_x: jax.Array
+    prepared: Prepared,
+    params,
+    term_counts: tuple[int, ...],
+    dummy_x: jax.Array,
+    chunk_size: int | None = None,
 ) -> Fits:
     """Fit a prepared batch and choose each group's fit.
 
@@ -129,6 +143,8 @@ def fit_batch(
         params: The variable's MetalogParameters (Feasible).
         term_counts: The grid's term counts.
         dummy_x: The fixed row's quantiles, from ``prepare.dummy_quantiles``.
+        chunk_size: The plan's ``chunk_size``: the most fits the solver runs in one
+            call. None is metalog-jax's default.
 
     Returns:
         Fits: One row per input row. Rows that weren't fit (skipped, filler, or not
@@ -137,7 +153,7 @@ def fit_batch(
     x, skip = prepared.x, np.asarray(prepared.skip).copy()
 
     def fit(batch: jax.Array):
-        result = _grid(batch, params, term_counts)
+        result = _grid(batch, params, term_counts, chunk_size)
         jax.block_until_ready(result.ks_dist)
         return result
 

@@ -97,6 +97,9 @@ class Plan:
         term_counts: The term counts every group is fit at, ascending.
         seed: The seed for dequantization noise.
         batch_groups: Groups per dense batch (B); every batch is padded to it.
+        chunk_size: The most fits the Feasible solver runs in one call (fit_grid's
+            ``chunk_size``), a power of two; None for metalog-jax's default. The
+            solver compiles the powers of two from 64 up to it, once per term count.
         value_budget: Values per ragged batch.
         min_distinct: The fewest distinct values a group needs to be fit at all.
         distinct_per_term: Distinct values needed per term for a term count to be
@@ -113,6 +116,7 @@ class Plan:
     term_counts: tuple[int, ...]
     seed: int
     batch_groups: int
+    chunk_size: int | None
     value_budget: int
     min_distinct: int
     distinct_per_term: int
@@ -198,6 +202,12 @@ def from_dict(raw: dict) -> Plan:
     for key in ("batch_groups", "unit_target_s", "seed"):
         _require(key in raw, f"{key} is missing")
     _require(int(raw["batch_groups"]) > 0, "batch_groups must be positive")
+    chunk = raw.get("chunk_size")
+    _require(
+        chunk is None
+        or (type(chunk) is int and chunk > 0 and chunk & (chunk - 1) == 0),
+        "chunk_size must be a power of two",
+    )
     _require(
         int(ragged.get("value_budget", 0)) > 0, "ragged.value_budget must be positive"
     )
@@ -237,6 +247,7 @@ def from_dict(raw: dict) -> Plan:
         term_counts=terms,
         seed=int(raw["seed"]),
         batch_groups=int(raw["batch_groups"]),
+        chunk_size=chunk,
         value_budget=int(ragged["value_budget"]),
         min_distinct=min_distinct,
         distinct_per_term=per_term,

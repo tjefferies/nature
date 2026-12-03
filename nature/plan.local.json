@@ -3,6 +3,7 @@
   "term_counts": [3, 5, 7, 9, 12],
   "seed": 20261129,
   "batch_groups": 64,
+  "chunk_size": 32,
   "ragged": {
     "value_budget": 4096
   },
