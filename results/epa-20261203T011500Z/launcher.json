@@ -1,0 +1,61 @@
+{
+ "run": "epa-20261203T011500Z",
+ "dataset": "epa",
+ "deadline": 1796278863.0944278,
+ "image": "ghcr.io/tjefferies/nature@sha256:3a40d819ace8b172d71d3bdf568c9d885884615283b786c60d5608d10508f118",
+ "plan_sha256": "d096a4ff3ea25278c972877c866b63f445110c8fe00721e4fe2bca37a3af6287",
+ "volume": {
+  "id": "23uyzdaj36",
+  "dataCenter": "US-MO-1",
+  "size": 10
+ },
+ "data_volume": "cmwznxit6000007led9v448hw",
+ "created": "2026-12-03T02:21:04+00:00",
+ "last_status": {
+  "flzx85be4bohmv": {
+   "run": "epa-20261203T011500Z",
+   "dataset": "epa",
+   "pod": 0,
+   "pods": 1,
+   "gpu": "h100-sxm",
+   "state": "done",
+   "assigned": 2,
+   "done_here": 2,
+   "groups_per_s": 503.97285882973335,
+   "done_total": 2,
+   "units_total": 2,
+   "updated": "2026-12-03T02:40:46+00:00"
+  },
+  "itpekn131exp3y": {
+   "state": "merged",
+   "run": "epa-20261203T011500Z",
+   "dataset": "epa",
+   "database": "/fits/epa.rocksdb",
+   "fits": 588156,
+   "ssts": 2,
+   "units": 2,
+   "merged": "2026-12-03T02:57:34+00:00",
+   "fits_per_unit_p50": 294078.0,
+   "updated": "2026-12-03T02:57:43+00:00"
+  }
+ },
+ "pods": [
+  {
+   "pod": 0,
+   "pod_id": "flzx85be4bohmv",
+   "gpu": "h100-sxm",
+   "created": "2026-12-03T02:21:04+00:00",
+   "terminated": "2026-12-03T02:41:34+00:00"
+  },
+  {
+   "pod_id": "itpekn131exp3y",
+   "gpu": "cpu",
+   "created": "2026-12-03T02:55:16+00:00"
+  }
+ ],
+ "charges_usd": {
+  "flzx85be4bohmv": 0,
+  "itpekn131exp3y": 0
+ },
+ "fetched": "2026-12-03T02:58:24+00:00"
+}

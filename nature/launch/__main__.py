@@ -268,7 +268,7 @@ def cmd_watch(args, client) -> int:
 
 def cmd_merge(args, client) -> int:
     """Start the merge pod for a run whose units are all done."""
-    record = runs.run_record(args.run)
+    record = runs.run_record(args.run_id)
     plan = plans.load(args.plan)
     token = runs.new_token()
     cpu = runs.cheapest_cpu(client, record["volume"]["dataCenter"])
@@ -417,7 +417,8 @@ def parser() -> argparse.ArgumentParser:
         help="how often to check (default 60)",
     )
     m = sub.add_parser("merge", help="build the database once every unit is done")
-    m.add_argument("run")
+    # Not dest "run": that's the --run flag's, which would overwrite it
+    m.add_argument("run_id", metavar="RUN")
     m.add_argument(
         "--replace", action="store_true", help="replace the dataset's existing database"
     )

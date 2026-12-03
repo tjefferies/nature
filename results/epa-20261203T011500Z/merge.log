@@ -1,0 +1,186 @@
+2026-12-03T02:57:27Z INFO    nature.pod: merge for run epa-20261203T011500Z: dataset epa, pod 0 of 1, GPU cpu
+2026-12-03T02:57:27Z INFO    nature.pod: image 0.1.0 (commit 00dcad48032f); JAX 0.12.1, metalog-jax 3.0.2 on cpu:cpu; plan d096a4ff3ea2, solver chunks of 65536
+2026-12-03T02:57:27Z INFO    nature.pod: deadline 2026-12-03T04:55:14Z, in 1h57m
+2026-12-03T02:57:27Z INFO    nature.pod: this log is also kept at /fits/epa-20261203T011500Z/logs/merge.log
+2026-12-03T02:57:27Z INFO    nature.pod: serving the results on port 8000
+2026-12-03T02:57:27Z INFO    nature.merge: run epa-20261203T011500Z: 2 of 2 units are done
+2026-12-03T02:57:29Z INFO    nature.merge: building the database from 2 SSTs, 588,156 fits
+2026-12-03T02:57:33Z INFO    nature.merge: recounted the database's fits: 588,156
+2026-12-03T02:57:34Z INFO    nature.merge: wrote /fits/epa.rocksdb in 4.4s
+2026-12-03T02:57:34Z INFO    nature.merge: wrote results.jsonl (2 lines) and merge.json
+2026-12-03T02:57:36Z WARNING jax._src.dispatch: Finished tracing _reduce_min for jit in 0.001022339 sec
+2026-12-03T02:57:36Z WARNING jax._src.interpreters.pxla: Compiling jit(_reduce_min) with global shapes and types (ShapedArray(float64[3]),). Argument mapping: (UnspecifiedValue,).
+2026-12-03T02:57:36Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_reduce_min) in 0.001587868 sec
+2026-12-03T02:57:36Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_reduce_min) in 0.090061188 sec
+2026-12-03T02:57:36Z WARNING jax._src.dispatch: Finished tracing _reduce_max for jit in 0.000919104 sec
+2026-12-03T02:57:36Z WARNING jax._src.interpreters.pxla: Compiling jit(_reduce_max) with global shapes and types (ShapedArray(float64[3]),). Argument mapping: (UnspecifiedValue,).
+2026-12-03T02:57:36Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_reduce_max) in 0.001435041 sec
+2026-12-03T02:57:36Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_reduce_max) in 0.109142780 sec
+2026-12-03T02:57:36Z WARNING jax._src.dispatch: Finished tracing greater for jit in 0.000741482 sec
+2026-12-03T02:57:36Z WARNING jax._src.interpreters.pxla: Compiling jit(greater) with global shapes and types (ShapedArray(float64[]), ShapedArray(int64[], weak_type=True)). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T02:57:36Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(greater) in 0.006242752 sec
+2026-12-03T02:57:36Z WARNING jax._src.dispatch: Finished XLA compilation of jit(greater) in 0.075679541 sec
+2026-12-03T02:57:36Z WARNING jax._src.dispatch: Finished tracing less for jit in 0.000802755 sec
+2026-12-03T02:57:36Z WARNING jax._src.interpreters.pxla: Compiling jit(less) with global shapes and types (ShapedArray(float64[]), ShapedArray(int64[], weak_type=True)). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T02:57:36Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(less) in 0.002106428 sec
+2026-12-03T02:57:36Z WARNING jax._src.dispatch: Finished XLA compilation of jit(less) in 0.087324858 sec
+2026-12-03T02:57:36Z WARNING jax._src.dispatch: Finished tracing _reduce_min for jit in 0.000899076 sec
+2026-12-03T02:57:36Z WARNING jax._src.interpreters.pxla: Compiling jit(_reduce_min) with global shapes and types (ShapedArray(float64[105]),). Argument mapping: (UnspecifiedValue,).
+2026-12-03T02:57:36Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_reduce_min) in 0.001452923 sec
+2026-12-03T02:57:36Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_reduce_min) in 0.097523689 sec
+2026-12-03T02:57:36Z WARNING jax._src.dispatch: Finished tracing _reduce_max for jit in 0.000929117 sec
+2026-12-03T02:57:36Z WARNING jax._src.interpreters.pxla: Compiling jit(_reduce_max) with global shapes and types (ShapedArray(float64[105]),). Argument mapping: (UnspecifiedValue,).
+2026-12-03T02:57:36Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_reduce_max) in 0.001446724 sec
+2026-12-03T02:57:37Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_reduce_max) in 0.114446402 sec
+2026-12-03T02:57:37Z WARNING jax._src.dispatch: Finished tracing _pdf for jit in 0.074607611 sec
+2026-12-03T02:57:37Z WARNING jax._src.interpreters.pxla: Compiling jit(_pdf) with global shapes and types (ShapedArray(float64[5]), ShapedArray(float64[105])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T02:57:37Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_pdf) in 0.004416704 sec
+2026-12-03T02:57:37Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_pdf) in 0.099251747 sec
+2026-12-03T02:57:37Z WARNING jax._src.dispatch: Finished tracing _ppf for jit in 0.004083633 sec
+2026-12-03T02:57:37Z WARNING jax._src.interpreters.pxla: Compiling jit(_ppf) with global shapes and types (ShapedArray(float64[5]), ShapedArray(float64[105])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T02:57:37Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_ppf) in 0.007612228 sec
+2026-12-03T02:57:37Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_ppf) in 0.095550299 sec
+2026-12-03T02:57:37Z WARNING jax._src.dispatch: Finished tracing negative for jit in 0.000492573 sec
+2026-12-03T02:57:37Z WARNING jax._src.interpreters.pxla: Compiling jit(negative) with global shapes and types (ShapedArray(float64[105]),). Argument mapping: (UnspecifiedValue,).
+2026-12-03T02:57:37Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(negative) in 0.001223326 sec
+2026-12-03T02:57:37Z WARNING jax._src.dispatch: Finished XLA compilation of jit(negative) in 0.071098566 sec
+2026-12-03T02:57:37Z WARNING jax._src.dispatch: Finished tracing exp for jit in 0.000534058 sec
+2026-12-03T02:57:37Z WARNING jax._src.interpreters.pxla: Compiling jit(exp) with global shapes and types (ShapedArray(float64[105]),). Argument mapping: (UnspecifiedValue,).
+2026-12-03T02:57:37Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(exp) in 0.001297951 sec
+2026-12-03T02:57:37Z WARNING jax._src.dispatch: Finished XLA compilation of jit(exp) in 0.124910831 sec
+2026-12-03T02:57:37Z WARNING jax._src.interpreters.pxla: Compiling jit(multiply) with global shapes and types (ShapedArray(float64[105]), ShapedArray(float64[105])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T02:57:37Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(multiply) in 0.001304626 sec
+2026-12-03T02:57:37Z WARNING jax._src.dispatch: Finished XLA compilation of jit(multiply) in 0.084000587 sec
+2026-12-03T02:57:37Z WARNING jax._src.dispatch: Finished tracing greater for jit in 0.000828743 sec
+2026-12-03T02:57:37Z WARNING jax._src.interpreters.pxla: Compiling jit(greater) with global shapes and types (ShapedArray(float64[105]), ShapedArray(int64[], weak_type=True)). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T02:57:37Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(greater) in 0.001174688 sec
+2026-12-03T02:57:37Z WARNING jax._src.dispatch: Finished XLA compilation of jit(greater) in 0.040582180 sec
+2026-12-03T02:57:37Z WARNING jax._src.dispatch: Finished tracing _reduce_all for jit in 0.000585079 sec
+2026-12-03T02:57:37Z WARNING jax._src.interpreters.pxla: Compiling jit(_reduce_all) with global shapes and types (ShapedArray(bool[105]),). Argument mapping: (UnspecifiedValue,).
+2026-12-03T02:57:37Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_reduce_all) in 0.000759840 sec
+2026-12-03T02:57:37Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_reduce_all) in 0.081236124 sec
+2026-12-03T02:57:37Z WARNING jax._src.dispatch: Finished tracing logical_not for jit in 0.000448704 sec
+2026-12-03T02:57:37Z WARNING jax._src.interpreters.pxla: Compiling jit(logical_not) with global shapes and types (ShapedArray(bool[]),). Argument mapping: (UnspecifiedValue,).
+2026-12-03T02:57:37Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(logical_not) in 0.005669355 sec
+2026-12-03T02:57:37Z WARNING jax._src.dispatch: Finished XLA compilation of jit(logical_not) in 0.065151691 sec
+2026-12-03T02:57:37Z WARNING jax._src.dispatch: Finished tracing _ppf for jit in 0.005104780 sec
+2026-12-03T02:57:37Z WARNING jax._src.interpreters.pxla: Compiling jit(_ppf) with global shapes and types (ShapedArray(float64[5]), ShapedArray(float64[3])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T02:57:37Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_ppf) in 0.003727913 sec
+2026-12-03T02:57:38Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_ppf) in 0.116089582 sec
+2026-12-03T02:57:38Z WARNING jax._src.dispatch: Finished tracing exp for jit in 0.000537157 sec
+2026-12-03T02:57:38Z WARNING jax._src.interpreters.pxla: Compiling jit(exp) with global shapes and types (ShapedArray(float64[3]),). Argument mapping: (UnspecifiedValue,).
+2026-12-03T02:57:38Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(exp) in 0.001242876 sec
+2026-12-03T02:57:38Z WARNING jax._src.dispatch: Finished XLA compilation of jit(exp) in 0.122969151 sec
+2026-12-03T02:57:38Z WARNING jax._src.dispatch: Finished tracing add for jit in 0.000555515 sec
+2026-12-03T02:57:38Z WARNING jax._src.interpreters.pxla: Compiling jit(add) with global shapes and types (ShapedArray(float64[], weak_type=True), ShapedArray(float64[3])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T02:57:38Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(add) in 0.001670599 sec
+2026-12-03T02:57:38Z WARNING jax._src.dispatch: Finished XLA compilation of jit(add) in 0.088727474 sec
+2026-12-03T02:57:38Z WARNING jax._src.dispatch: Finished tracing _pdf for jit in 0.009570360 sec
+2026-12-03T02:57:38Z WARNING jax._src.interpreters.pxla: Compiling jit(_pdf) with global shapes and types (ShapedArray(float64[9]), ShapedArray(float64[105])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T02:57:38Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_pdf) in 0.011678696 sec
+2026-12-03T02:57:38Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_pdf) in 0.117385387 sec
+2026-12-03T02:57:38Z WARNING jax._src.dispatch: Finished tracing _ppf for jit in 0.005401134 sec
+2026-12-03T02:57:38Z WARNING jax._src.interpreters.pxla: Compiling jit(_ppf) with global shapes and types (ShapedArray(float64[9]), ShapedArray(float64[105])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T02:57:38Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_ppf) in 0.010535717 sec
+2026-12-03T02:57:38Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_ppf) in 0.113950253 sec
+2026-12-03T02:57:38Z WARNING jax._src.dispatch: Finished tracing _ppf for jit in 0.005771637 sec
+2026-12-03T02:57:38Z WARNING jax._src.interpreters.pxla: Compiling jit(_ppf) with global shapes and types (ShapedArray(float64[9]), ShapedArray(float64[3])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T02:57:38Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_ppf) in 0.011321783 sec
+2026-12-03T02:57:38Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_ppf) in 0.121432066 sec
+2026-12-03T02:57:38Z WARNING jax._src.dispatch: Finished tracing _pdf for jit in 0.006289959 sec
+2026-12-03T02:57:38Z WARNING jax._src.interpreters.pxla: Compiling jit(_pdf) with global shapes and types (ShapedArray(float64[7]), ShapedArray(float64[105])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T02:57:38Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_pdf) in 0.010711432 sec
+2026-12-03T02:57:39Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_pdf) in 0.140230417 sec
+2026-12-03T02:57:39Z WARNING jax._src.dispatch: Finished tracing _ppf for jit in 0.004267931 sec
+2026-12-03T02:57:39Z WARNING jax._src.interpreters.pxla: Compiling jit(_ppf) with global shapes and types (ShapedArray(float64[7]), ShapedArray(float64[105])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T02:57:39Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_ppf) in 0.008722067 sec
+2026-12-03T02:57:39Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_ppf) in 0.105222225 sec
+2026-12-03T02:57:39Z WARNING jax._src.dispatch: Finished tracing _ppf for jit in 0.004031181 sec
+2026-12-03T02:57:39Z WARNING jax._src.interpreters.pxla: Compiling jit(_ppf) with global shapes and types (ShapedArray(float64[7]), ShapedArray(float64[3])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T02:57:39Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_ppf) in 0.008687258 sec
+2026-12-03T02:57:39Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_ppf) in 0.138434172 sec
+2026-12-03T02:57:39Z WARNING jax._src.dispatch: Finished tracing _pdf for jit in 0.011823654 sec
+2026-12-03T02:57:39Z WARNING jax._src.interpreters.pxla: Compiling jit(_pdf) with global shapes and types (ShapedArray(float64[12]), ShapedArray(float64[105])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T02:57:39Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_pdf) in 0.015552759 sec
+2026-12-03T02:57:39Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_pdf) in 0.148141384 sec
+2026-12-03T02:57:39Z WARNING jax._src.dispatch: Finished tracing _ppf for jit in 0.003266573 sec
+2026-12-03T02:57:39Z WARNING jax._src.interpreters.pxla: Compiling jit(_ppf) with global shapes and types (ShapedArray(float64[12]), ShapedArray(float64[105])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T02:57:39Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_ppf) in 0.017519951 sec
+2026-12-03T02:57:39Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_ppf) in 0.146062851 sec
+2026-12-03T02:57:39Z WARNING jax._src.dispatch: Finished tracing _ppf for jit in 0.003153801 sec
+2026-12-03T02:57:39Z WARNING jax._src.interpreters.pxla: Compiling jit(_ppf) with global shapes and types (ShapedArray(float64[12]), ShapedArray(float64[3])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T02:57:39Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_ppf) in 0.013981819 sec
+2026-12-03T02:57:39Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_ppf) in 0.160512924 sec
+2026-12-03T02:57:39Z WARNING jax._src.dispatch: Finished tracing _pdf for jit in 0.002254486 sec
+2026-12-03T02:57:40Z WARNING jax._src.interpreters.pxla: Compiling jit(_pdf) with global shapes and types (ShapedArray(float64[3]), ShapedArray(float64[105])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T02:57:40Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_pdf) in 0.007201195 sec
+2026-12-03T02:57:40Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_pdf) in 0.136245489 sec
+2026-12-03T02:57:40Z WARNING jax._src.dispatch: Finished tracing _ppf for jit in 0.001459599 sec
+2026-12-03T02:57:40Z WARNING jax._src.interpreters.pxla: Compiling jit(_ppf) with global shapes and types (ShapedArray(float64[3]), ShapedArray(float64[105])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T02:57:40Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_ppf) in 0.006426811 sec
+2026-12-03T02:57:40Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_ppf) in 0.140247345 sec
+2026-12-03T02:57:40Z WARNING jax._src.dispatch: Finished tracing _ppf for jit in 0.000911474 sec
+2026-12-03T02:57:40Z WARNING jax._src.interpreters.pxla: Compiling jit(_ppf) with global shapes and types (ShapedArray(float64[3]), ShapedArray(float64[3])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T02:57:40Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_ppf) in 0.006819963 sec
+2026-12-03T02:57:40Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_ppf) in 0.136233330 sec
+2026-12-03T02:57:40Z WARNING jax._src.dispatch: Finished tracing _reduce_min for jit in 0.000444889 sec
+2026-12-03T02:57:40Z WARNING jax._src.interpreters.pxla: Compiling jit(_reduce_min) with global shapes and types (ShapedArray(float64[9]),). Argument mapping: (UnspecifiedValue,).
+2026-12-03T02:57:40Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_reduce_min) in 0.001152515 sec
+2026-12-03T02:57:40Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_reduce_min) in 0.062735081 sec
+2026-12-03T02:57:40Z WARNING jax._src.dispatch: Finished tracing _reduce_max for jit in 0.000643015 sec
+2026-12-03T02:57:40Z WARNING jax._src.interpreters.pxla: Compiling jit(_reduce_max) with global shapes and types (ShapedArray(float64[9]),). Argument mapping: (UnspecifiedValue,).
+2026-12-03T02:57:40Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_reduce_max) in 0.001023769 sec
+2026-12-03T02:57:40Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_reduce_max) in 0.062771797 sec
+2026-12-03T02:57:40Z WARNING jax._src.dispatch: Finished tracing _ppf for jit in 0.011536837 sec
+2026-12-03T02:57:40Z WARNING jax._src.interpreters.pxla: Compiling jit(_ppf) with global shapes and types (ShapedArray(float64[5]), ShapedArray(float64[9])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T02:57:40Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_ppf) in 0.007611990 sec
+2026-12-03T02:57:40Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_ppf) in 0.122549534 sec
+2026-12-03T02:57:40Z WARNING jax._src.dispatch: Finished tracing exp for jit in 0.000555515 sec
+2026-12-03T02:57:40Z WARNING jax._src.interpreters.pxla: Compiling jit(exp) with global shapes and types (ShapedArray(float64[9]),). Argument mapping: (UnspecifiedValue,).
+2026-12-03T02:57:40Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(exp) in 0.001277924 sec
+2026-12-03T02:57:41Z WARNING jax._src.dispatch: Finished XLA compilation of jit(exp) in 0.095846415 sec
+2026-12-03T02:57:41Z WARNING jax._src.dispatch: Finished tracing add for jit in 0.000536680 sec
+2026-12-03T02:57:41Z WARNING jax._src.interpreters.pxla: Compiling jit(add) with global shapes and types (ShapedArray(float64[], weak_type=True), ShapedArray(float64[9])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T02:57:41Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(add) in 0.001793861 sec
+2026-12-03T02:57:41Z WARNING jax._src.dispatch: Finished XLA compilation of jit(add) in 0.080295324 sec
+2026-12-03T02:57:41Z WARNING jax._src.dispatch: Finished tracing _reduce_min for jit in 0.000876904 sec
+2026-12-03T02:57:41Z WARNING jax._src.interpreters.pxla: Compiling jit(_reduce_min) with global shapes and types (ShapedArray(float64[200]),). Argument mapping: (UnspecifiedValue,).
+2026-12-03T02:57:41Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_reduce_min) in 0.001444578 sec
+2026-12-03T02:57:41Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_reduce_min) in 0.117866993 sec
+2026-12-03T02:57:41Z WARNING jax._src.dispatch: Finished tracing _reduce_max for jit in 0.000943661 sec
+2026-12-03T02:57:41Z WARNING jax._src.interpreters.pxla: Compiling jit(_reduce_max) with global shapes and types (ShapedArray(float64[200]),). Argument mapping: (UnspecifiedValue,).
+2026-12-03T02:57:41Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_reduce_max) in 0.005983829 sec
+2026-12-03T02:57:41Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_reduce_max) in 0.091159105 sec
+2026-12-03T02:57:41Z WARNING jax._src.dispatch: Finished tracing _ppf for jit in 0.011991262 sec
+2026-12-03T02:57:41Z WARNING jax._src.interpreters.pxla: Compiling jit(_ppf) with global shapes and types (ShapedArray(float64[5]), ShapedArray(float64[200])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T02:57:41Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_ppf) in 0.007763863 sec
+2026-12-03T02:57:41Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_ppf) in 0.122310638 sec
+2026-12-03T02:57:41Z WARNING jax._src.dispatch: Finished tracing exp for jit in 0.000295401 sec
+2026-12-03T02:57:41Z WARNING jax._src.interpreters.pxla: Compiling jit(exp) with global shapes and types (ShapedArray(float64[200]),). Argument mapping: (UnspecifiedValue,).
+2026-12-03T02:57:41Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(exp) in 0.001261473 sec
+2026-12-03T02:57:41Z WARNING jax._src.dispatch: Finished XLA compilation of jit(exp) in 0.153048038 sec
+2026-12-03T02:57:41Z WARNING jax._src.dispatch: Finished tracing add for jit in 0.000559330 sec
+2026-12-03T02:57:41Z WARNING jax._src.interpreters.pxla: Compiling jit(add) with global shapes and types (ShapedArray(float64[], weak_type=True), ShapedArray(float64[200])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T02:57:41Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(add) in 0.001728535 sec
+2026-12-03T02:57:41Z WARNING jax._src.dispatch: Finished XLA compilation of jit(add) in 0.067446947 sec
+2026-12-03T02:57:41Z WARNING jax._src.dispatch: Finished tracing _pdf for jit in 0.006612539 sec
+2026-12-03T02:57:41Z WARNING jax._src.interpreters.pxla: Compiling jit(_pdf) with global shapes and types (ShapedArray(float64[5]), ShapedArray(float64[200])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T02:57:41Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_pdf) in 0.008748531 sec
+2026-12-03T02:57:42Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_pdf) in 0.123805761 sec
+2026-12-03T02:57:42Z WARNING jax._src.dispatch: Finished tracing negative for jit in 0.000483513 sec
+2026-12-03T02:57:42Z WARNING jax._src.interpreters.pxla: Compiling jit(negative) with global shapes and types (ShapedArray(float64[200]),). Argument mapping: (UnspecifiedValue,).
+2026-12-03T02:57:42Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(negative) in 0.001250267 sec
+2026-12-03T02:57:42Z WARNING jax._src.dispatch: Finished XLA compilation of jit(negative) in 0.103870630 sec
+2026-12-03T02:57:42Z WARNING jax._src.interpreters.pxla: Compiling jit(multiply) with global shapes and types (ShapedArray(float64[200]), ShapedArray(float64[200])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T02:57:42Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(multiply) in 0.001317263 sec
+2026-12-03T02:57:42Z WARNING jax._src.dispatch: Finished XLA compilation of jit(multiply) in 0.143440962 sec
+2026-12-03T02:57:42Z WARNING jax._src.dispatch: Finished tracing greater for jit in 0.001293421 sec
+2026-12-03T02:57:42Z WARNING jax._src.interpreters.pxla: Compiling jit(greater) with global shapes and types (ShapedArray(float64[200]), ShapedArray(int64[], weak_type=True)). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T02:57:42Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(greater) in 0.001780987 sec
+2026-12-03T02:57:42Z WARNING jax._src.dispatch: Finished XLA compilation of jit(greater) in 0.146895409 sec
+2026-12-03T02:57:42Z WARNING jax._src.dispatch: Finished tracing _reduce_all for jit in 0.000916004 sec
+2026-12-03T02:57:42Z WARNING jax._src.interpreters.pxla: Compiling jit(_reduce_all) with global shapes and types (ShapedArray(bool[200]),). Argument mapping: (UnspecifiedValue,).
+2026-12-03T02:57:42Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_reduce_all) in 0.001461983 sec
+2026-12-03T02:57:42Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_reduce_all) in 0.125120640 sec
+2026-12-03T02:57:42Z INFO    nature.merge: wrote report-epa.json in 8.7s
+2026-12-03T02:57:42Z INFO    nature.pod: merged: {"run": "epa-20261203T011500Z", "dataset": "epa", "database": "/fits/epa.rocksdb", "fits": 588156, "ssts": 2, "units": 2, "merged": "2026-12-03T02:57:34+00:00", "fits_per_unit_p50": 294078.0}

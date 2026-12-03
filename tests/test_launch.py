@@ -324,6 +324,23 @@ class LaunchTest(absltest.TestCase):
         self.assertIn("fitting (last seen)", out)
         self.assertIn("done (terminated)", out)
 
+    def test_merge_reads_its_run_and_flag_apart(self):
+        """The merge command keeps the run ID, and only --run makes a pod.
+
+        Both were once stored as ``run``, so --run replaced the ID with True, and
+        without it the ID made a dry run create the pod.
+        """
+        for argv, expected in (
+            (["merge", "r1"], ("r1", False)),
+            (["merge", "r1", "--run"], ("r1", True)),
+        ):
+            args = cli.parser().parse_args(argv)
+            self.assertEqual((args.run_id, args.run), expected)
+        sub = next(a for a in cli.parser()._actions if a.dest == "command")
+        for name, command in sub.choices.items():
+            dests = [a.dest for a in command._actions]
+            self.assertEqual(len(dests), len(set(dests)), f"{name} reuses a dest")
+
     def test_status_shows_why_a_pod_failed(self):
         """A failed pod's error is shown, and it isn't ended: Runpod restarts it."""
         client = FakeClient()

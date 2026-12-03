@@ -11,8 +11,9 @@
   "distinct_per_term": 2,
   "unit_target_s": 300,
   "estimates": {
-    "us_per_group": {"h200-sxm": 14.9, "h100-sxm": 17.5, "a100-sxm": 33.9},
-    "fallback_rate": 0.1,
+    "source": "h100-sxm measured on EPA, 2026-12-03: 596,294 groups in 1,001 s of unit time, compiling included; h200-sxm and a100-sxm scaled from it by metalog-jax's GPU benchmark (0.85x, 1.94x). Pod overhead: 174 s of start-up and 47 s until the launcher collected the results.",
+    "us_per_group": {"h200-sxm": 1430, "h100-sxm": 1680, "a100-sxm": 3250},
+    "fallback_rate": 0.43,
     "pod_overhead_s": 300,
     "groups": {"epa": 596294, "gridmet": 818707068, "oisst": 364927200, "ghcn": 90000000, "isd": 2500000}
   },

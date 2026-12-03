@@ -10,26 +10,40 @@ for each dataset, go in `REPORT.md`, generated after each dataset's run.
 A run fits one dataset, on one or more Runpod pods:
 
 1. **Units:** the dataset is cut into work units: one variable and a range of
-   locations, about 5 minutes of fitting each. Pod *k* of *N* takes units *k*,
-   *k* + *N*, *k* + 2*N*, and so on.
+   locations. A unit is sized to take `unit_target_s` (5 minutes) at the plan's
+   estimated speed (`estimates.us_per_group`), so it's only as close to 5 minutes as
+   that estimate is (see Costs). Pod *k* of *N* takes units *k*, *k* + *N*,
+   *k* + 2*N*, and so on.
 2. **Each unit:**
-   - **Reading:** a prefetch thread reads its groups from the zarr store.
+   - **Reading:** a prefetch thread reads its groups from the zarr store, one reader
+     batch at a time.
    - **Preparing:** on the device, each group's values become its quantiles at the
-     105 `DEFAULT_Y` levels (see Inputs).
+     105 `DEFAULT_Y` levels (see Inputs). Prepared batches have fixed shapes that
+     follow the values: dense ones `batch_groups` rows, ragged ones bucketed by
+     group size, up to 524,288 rows of short groups.
+   - **Gathering:** only the groups to be fit go on to fitting, not skipped groups or
+     the padding that fills out a prepared batch. They wait across reader batches
+     until `batch_groups` (131,072) of them fill a fit batch, so nearly every fit has
+     the same full shape. A unit's last fit batch is padded with a fixed row that OLS
+     fits exactly, which costs the solver little.
    - **Fitting:** `fit_grid` with `MetalogFitMethod.Feasible` fits every group at 3,
      5, 7, 9 and 12 terms. It tries OLS first at each term count, keeps every
      feasible OLS fit, and runs the exchange method only on the rest, so every fit is
-     a valid distribution.
+     a valid distribution. The exchange method runs in chunks of up to `chunk_size`
+     (65,536) fits, from a fixed set of sizes, so it stops compiling once each size
+     has run.
    - **Choosing:** each group keeps its lowest-KS fit among the term counts it has
      enough distinct values for.
-   - **Writing:** the fits go into a sorted SST file, then onto the fits volume, and
-     a done marker follows.
+   - **Writing:** once all of a reader batch's groups are fit, its fits go into a
+     sorted SST file, in key order. At the end of the unit, the SST goes onto the fits
+     volume, and a done marker follows.
 3. **The merge:** once every unit is done, a CPU pod ingests every SST into one
    RocksDB database per dataset. It writes `results.jsonl` and a report bundle, which
    `scripts/report.sh` turns into `REPORT.md`.
 
-Rerunning with the same run ID does only the units that aren't done, so a lost pod
-costs only a rerun of its units.
+Rerunning with `--run-id <run>` and the same plan, with any number of pods, does only
+the units that aren't done. So a lost pod costs a rerun of its units; a unit that was
+in progress starts over.
 
 ## The data
 
@@ -43,8 +57,10 @@ The stores are zarr v3, on a Runpod volume, made by `data/` (see Getting the dat
 | GHCN-Daily, 1750–2025 | `TMAX`, `TMIN` (°C); `PRCP`, `SNOW`, `SNWD` (mm) | unbounded; lower bound 0 | 90 million |
 | gridMET, daily, 1979–2025 | `tmmx`, `tmmn` (°C); `pr` (mm) | unbounded; lower bound 0 | 820 million |
 
-[`plan.json`](plan.json) holds each variable's settings: its boundedness, its storage
-step (its resolution), and the fewest values a group needs.
+[`nature/plan.json`](nature/plan.json) holds each variable's settings: its
+boundedness, its storage step (its resolution), and the fewest values a group needs.
+It also holds the batch sizes, the solver's `chunk_size`, and the speed estimates.
+A run is pinned to its plan's SHA-256, so a run can only be resumed with the same plan.
 
 ## Getting the data
 
@@ -119,35 +135,85 @@ months. In Python, `fitsdb.query.iter_location` yields each month's fit rebuilt 
 |---|---|---|
 | [`scripts/build_image.sh`](scripts/build_image.sh) | Builds and pushes the image on GitHub, then prints it by digest; `--local` builds it here | — |
 | [`scripts/run_docker.sh`](scripts/run_docker.sh) | Runs the image on the synthetic sample stores, on this machine's CPU: 2 workers, the merge and a query | — |
-| [`scripts/run_runpod.sh`](scripts/run_runpod.sh) | The Runpod launcher: the fits volume, runs, status, the merge, fetching results, cleanup. A dry run unless `--run`. | Per dataset |
+| [`scripts/run_runpod.sh`](scripts/run_runpod.sh) | The Runpod launcher: the fits volume, runs, status and watch, the merge, fetching results and logs, cleanup. A dry run unless `--run`. | Per dataset |
 | [`scripts/report.sh`](scripts/report.sh) | Renders `REPORT.md` and its charts from the fetched runs | — |
 
-On Runpod, with RUNPOD_API_KEY and REAL_WORLD_DATA_VOLUME set:
+On Runpod, with `RUNPOD_API_KEY` and `REAL_WORLD_DATA_VOLUME` set (or `--data-volume`
+passed to `run`). Unlike `data/`, the launcher doesn't read `.env`, so export the key
+first:
 
 ```sh
+export RUNPOD_API_KEY="$(sed -n 's/^RUNPOD_API_KEY=//p' .env)"
 IMAGE=$(scripts/build_image.sh | tail -n 1)
 scripts/run_runpod.sh volume create --run            # once
 scripts/run_runpod.sh run --dataset epa --pods 2 --image "$IMAGE"         # dry run
 scripts/run_runpod.sh run --dataset epa --pods 2 --image "$IMAGE" --run
 scripts/run_runpod.sh watch <run>                    # until the workers finish, ending each
 scripts/run_runpod.sh merge <run> --run
+scripts/run_runpod.sh watch <run>                    # until the merge finishes
+scripts/run_runpod.sh fetch <run>                    # results and logs, then ends the merge pod
 scripts/report.sh <run>
 ```
 
+To resume a run, run `run` again with `--run-id <run>`.
+
+**Logs:**
+- **Where:** each pod logs to its container output and to `<fits volume>/<run>/logs/`
+  (`worker-<k>.log`, `merge.log`). `fetch` downloads them into `results/<run>/`.
+- **What:**
+  - At start: the image, metalog-jax and JAX versions, the GPU, the plan and the
+    solver's chunk size.
+  - While a unit runs, a progress line every minute:
+    `unit …: N reader batches read, M written, F fits so far, T in`. Reader batches
+    are written in bursts as each fit batch finishes: about five at a time for EPA.
+  - When a unit is done: its fits, groups/s, and read, prepare, fit and write times.
+  - JAX's compilations.
+- **Settings:** `BENCH_LOG_LEVEL=DEBUG` logs more, and `BENCH_LOG_COMPILES=0` turns
+  off the compilation lines.
+
 ## Costs
 
-Fitting cost is about the same per group on an H200, an H100 or an A100, near $0.02
-per million groups at Secure Cloud prices. More pods shorten a run almost linearly,
-and add a few minutes of start-up each. The dry run prints the estimate for the
-dataset and pod count; after each run, `REPORT.md` compares it with the actual charges.
+Measured so far, at Secure Cloud prices:
 
-| Dataset | One H200 | Eight GPUs |
-|---|---|---|
-| EPA | minutes, under $1 | — |
-| OISST | 1.6–3 h, $8–16 | 16–27 min, $11–19 |
-| gridMET | 3.4–7 h, $18–36 | 30–55 min, $21–39 |
+| Dataset | GPUs | Time | Cost |
+|---|---|---|---|
+| EPA, 0.6 million groups | one H100 | 20 min, start-up included | about $1.50 |
 
-The fits volume costs $0.07 per GB per month while it exists.
+That's about 1,700 µs per group on an H100, compiling included.
+
+**The plan's estimates come from that run.**
+- **Where they live:** `estimates` in the plan, which says its source in
+  `estimates.source`.
+- **Which GPUs:** the H100's rate is EPA's. The H200's and A100's are scaled from it
+  by metalog-jax's GPU benchmark.
+- **What uses them:**
+  - The dry run's time and cost.
+  - `REPORT.md`'s comparison with each run's actual charges.
+  - The size of a work unit: about 210,000 groups, 6 minutes on an H100.
+
+Projected from EPA's rate:
+
+| Dataset | Groups | One H100 | Eight H100s |
+|---|---|---|---|
+| EPA | 0.6 million | 0.4 h, $2 | 0.1 h, $4 |
+| ISD | 2.5 million | 1.2 h, $5 | 0.2 h, $8 |
+| GHCN | 90 million | 42 h, $185 | 5.3 h, $187 |
+| OISST | 365 million | 170 h, $750 | 21 h, $750 |
+| gridMET | 820 million | 380 h, $1,680 | 48 h, $1,680 |
+
+**These are projections, not measurements, so measure before committing to a big
+run.**
+- **Dense datasets may differ:** their groups may cost more or less than EPA's,
+  whose fits needed the exchange method 43% of the time.
+- **The code has changed since:** EPA's rate was measured before fit batches were
+  filled across reader batches.
+- **How to measure:** run one pod with a short `--hours` for a few units, and read
+  the units' groups/s.
+
+More pods shorten a run almost linearly, and add a few minutes of start-up each. A
+pod stops taking new units as it nears its `--hours` cap (4 by default). A longer run
+is resumed with `--run-id`, or given more hours. The fits volume costs $0.07 per GB
+per month while it exists.
 
 ## Setup and tests
 
@@ -157,7 +223,7 @@ make ci          # format check, lint, the tests, and data/'s tests
 ```
 
 The tests build small synthetic stores (`nature/data/sample.py`) with the real
-stores' layout, and fit them on the CPU: about two minutes. Nothing reaches Runpod;
+stores' layout, and fit them on the CPU: about a minute. Nothing reaches Runpod;
 the launcher's tests use a fake client.
 
 ## Layout
@@ -165,7 +231,7 @@ the launcher's tests use a fake client.
 | Path | What's in it |
 |---|---|
 | `nature/data/` | Reading the zarr stores; the synthetic sample stores |
-| `nature/fit/` | Preparing batches on the device, the Feasible grid and per-group selection |
+| `nature/fit/` | Preparing batches on the device; gathering groups into fit batches, the Feasible grid and per-group selection |
 | `nature/fitsdb/` | The RocksDB database's keys, values and metadata; plaintext queries; the CLI |
 | `nature/run/` | Work units, the worker loop on each pod, aggregates, and the merge |
 | `nature/report/` | The report bundle (on the merge pod) and `REPORT.md` (on the laptop) |

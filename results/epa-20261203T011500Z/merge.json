@@ -1,0 +1,10 @@
+{
+ "run": "epa-20261203T011500Z",
+ "dataset": "epa",
+ "database": "/fits/epa.rocksdb",
+ "fits": 588156,
+ "ssts": 2,
+ "units": 2,
+ "merged": "2026-12-03T02:57:34+00:00",
+ "fits_per_unit_p50": 294078.0
+}
