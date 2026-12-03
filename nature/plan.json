@@ -11,9 +11,9 @@
   "distinct_per_term": 2,
   "unit_target_s": 300,
   "estimates": {
-    "source": "h100-sxm measured on ISD with full fit batches, 2026-12-03: 854 us per fitted group in each pod's units after its first (1,555,367 fits in 1,328 s). Applied to every group, as if all were fit, so a dataset that skips groups runs faster than estimated (ISD skipped half). h200-sxm and a100-sxm scaled from it by metalog-jax's GPU benchmark (0.85x, 1.94x). Pod overhead per pod: about 165 s of start-up, 85 s of compiling in its first unit, and 35 s until the launcher collected the results.",
-    "us_per_group": {"h200-sxm": 720, "h100-sxm": 850, "a100-sxm": 1650},
-    "fallback_rate": 0.39,
+    "source": "h100-sxm measured on ISD with the coverage rule, 2026-12-03: 589 us per fitted group in each pod's units after its first (2,121,640 fits in 1,250 s), rounded to 600. Applied to every group, as if all were fit, so a dataset that skips groups runs faster than estimated (ISD skipped 19%). Hourly groups; daily groups are unmeasured. h200-sxm and a100-sxm scaled from it by metalog-jax's GPU benchmark (0.85x, 1.94x). Pod overhead per pod: about 145 s of start-up, 110 s of warming up in its first unit, and 40 s until the launcher collected the results.",
+    "us_per_group": {"h200-sxm": 510, "h100-sxm": 600, "a100-sxm": 1160},
+    "fallback_rate": 0.42,
     "pod_overhead_s": 300,
     "groups": {"epa": 596294, "gridmet": 818707068, "oisst": 364927200, "ghcn": 90000000, "isd": 3341030}
   },

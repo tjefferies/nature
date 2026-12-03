@@ -187,43 +187,47 @@ Measured so far, at Secure Cloud prices:
 | Dataset | GPUs | Time | Cost |
 |---|---|---|---|
 | EPA, 0.6 million groups | one H100 | 20 min, start-up included | about $1.50 |
-| ISD, 3.3 million groups, half of them skipped | four H100s | 10–12 min per pod, start-up included | about $3.20, plus the merge |
+| ISD, 480-value rule: 3.3 million groups, half fit | four H100s | 10–12 min per pod, start-up included | about $3.20, plus the merge |
+| ISD, coverage rule: 2.7 million fit | four H100s | 11–13 min per pod, start-up included | about $3.40, plus a 4-minute merge |
 
 **Rates per fitted group, on an H100:**
 - **EPA:** about 1,700 µs, before fit batches were filled across reader batches.
-- **ISD:** 854 µs once a pod has compiled, with full fit batches. Each pod's first
-  unit also spent about 85 s compiling.
+- **ISD, coverage rule:** 589 µs once a pod has warmed up, with full fit batches
+  and 16 larger units. Each pod's first unit also spent about 110 s warming up.
+  The 480-value run, with 30 smaller units, managed 854 µs.
 
-**The plan's estimates come from ISD's run.**
+**The plan's estimates come from ISD's coverage run.**
 - **Where they live:** `estimates` in the plan, which says its source in
   `estimates.source`.
-- **Which GPUs:** the H100's rate is ISD's, 850 µs. It's applied to every group as
-  if all were fit, so a dataset that skips groups finishes sooner. The H200's and
-  A100's rates are scaled from it by metalog-jax's GPU benchmark.
-- **Pod overhead:** 300 s per pod covers start-up, the first unit's compiling, and
+- **Which GPUs:** the H100's rate is ISD's, rounded to 600 µs. It's applied to every
+  group as if all were fit, so a dataset that skips groups finishes sooner. The
+  H200's and A100's rates are scaled from it by metalog-jax's GPU benchmark.
+- **Pod overhead:** 300 s per pod covers start-up, the first unit's warm-up, and
   collecting the results.
 - **What uses them:**
   - The dry run's time and cost.
   - `REPORT.md`'s comparison with each run's actual charges.
-  - The size of a work unit: about 420,000 location-months, at most 6 minutes on an
+  - The size of a work unit: about 590,000 location-months, at most 6 minutes on an
     H100.
 
 Projected from ISD's rate:
 
 | Dataset | Groups | One H100 | Eight H100s |
 |---|---|---|---|
-| EPA | 0.6 million | 0.2 h, $1 | 0.1 h, $4 |
-| ISD | 3.3 million | 0.9 h, $4 | 0.2 h, $6 |
-| GHCN | 90 million | 21 h, $94 | 2.7 h, $96 |
-| OISST | 365 million | 86 h, $380 | 11 h, $380 |
-| gridMET | 820 million | 190 h, $850 | 24 h, $850 |
+| EPA | 0.6 million | 0.2 h, $1 | 0.1 h, $3 |
+| ISD | 3.3 million | 0.6 h, $3 | 0.2 h, $5 |
+| GHCN | 90 million | 15 h, $66 | 2.0 h, $69 |
+| OISST | 365 million | 61 h, $270 | 7.7 h, $270 |
+| gridMET | 820 million | 137 h, $600 | 17 h, $600 |
 
 **The daily datasets are projections.**
 - **Why they may differ:** ISD's groups are hourly. A daily group has about 31
   values, and its fits may need the exchange method more or less often than ISD's
-  (38%) or EPA's (43%).
+  (42%) or EPA's (43%).
 - **How to measure:** before committing to a big run, run one pod with a short
   `--hours` for a few units, and read the units' groups/s.
+- **The merge scales too:** ISD's merge handled 2.7 million fits in 80 s, so
+  OISST's would take about 3 hours. Give it `merge --hours 6`.
 
 More pods shorten a run almost linearly, and add a few minutes of start-up each. A
 pod stops taking new units as it nears its `--hours` cap (4 by default). A longer run
