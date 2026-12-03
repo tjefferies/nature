@@ -1,8 +1,11 @@
 # Copyright: Travis Jefferies 2026
 """Tests for the Feasible grid, per-group selection, and isolating uncertified fits."""
 
+import dataclasses
+from types import SimpleNamespace
 from unittest import mock
 
+import jax.numpy as jnp
 import numpy as np
 from absl.testing import absltest
 from jax.experimental import checkify
@@ -20,62 +23,245 @@ RAIN = LOCAL.datasets["dense_sample"].variables["rain"]
 SETTINGS = prepare.settings_for(RAIN, LOCAL)
 
 
-class FitBatchTest(SampleStores):
-    """One real batch of wet-day rain: few values, so the fallback runs often."""
+class FitBatchesTest(SampleStores):
+    """A real reader batch of wet-day rain: few values, so the fallback runs often."""
 
     @classmethod
     def setUpClass(cls):
-        """Prepare and fit the first batch once, for every test."""
+        """Prepare the first reader batch's batches and fit them together, once."""
         super().setUpClass()
         b = next(reader.dense_batches(cls.dense, "rain", 0, sample.DENSE_CHUNK))
-        rows = next(
+        rows = list(
             prepare.dense_rows(
                 b.values, b.raw_counts, b.first_location, 1, LOCAL.batch_groups
             )
         )
-        cls.prepared = prepare.prepare(rows.values, rows.group_id, SETTINGS)
-        cls.fits = fallback.fit_batch(
-            cls.prepared,
+        cls.prepared = [prepare.prepare(r.values, r.group_id, SETTINGS) for r in rows]
+        cls.dummy = prepare.dummy_quantiles(SETTINGS)
+        cls.fits = cls._fit(cls.prepared)
+
+    @classmethod
+    def _fit(cls, prepared):
+        return fallback.fit_batches(
+            prepared,
             RAIN.params(5),
             LOCAL.term_counts,
-            prepare.dummy_quantiles(SETTINGS),
+            cls.dummy,
+            LOCAL.batch_groups,
             LOCAL.chunk_size,
         )
-        cls.fitted = cls.fits.skip == prepare.Skip.FITTED
+
+    def _each(self):
+        """Each batch's prepared output, fits, and fitted rows."""
+        self.assertGreater(len(self.prepared), 1)
+        for p, f in zip(self.prepared, self.fits, strict=True):
+            yield p, f, f.skip == prepare.Skip.FITTED
 
     def test_chosen_fit_is_the_best_eligible(self):
         """Each group's term count is eligible, with the lowest KS among those."""
-        f, eligible = self.fits, np.asarray(self.prepared.eligible)
-        index = np.searchsorted(LOCAL.term_counts, f.num_terms)
-        rows = np.arange(len(index))
-        self.assertTrue(np.all(eligible[rows, index]))
-        best = np.where(eligible, f.ks_by_terms, np.inf).min(axis=1)
-        np.testing.assert_array_equal(f.ks, best)
+        for p, f, fitted in self._each():
+            eligible = np.asarray(p.eligible)[fitted]
+            index = np.searchsorted(LOCAL.term_counts, f.num_terms[fitted])
+            self.assertTrue(np.all(eligible[np.arange(len(index)), index]))
+            best = np.where(eligible, f.ks_by_terms[fitted], np.inf).min(axis=1)
+            np.testing.assert_array_equal(f.ks[fitted], best)
 
     def test_method_matches_iterations(self):
         """A fit is the fallback's exactly where the exchange method ran for it."""
-        f = self.fits
-        index = np.searchsorted(LOCAL.term_counts, f.num_terms)
-        ran = f.iterations[np.arange(len(index)), index] > 0
-        np.testing.assert_array_equal(f.method == fallback.METHOD_FALLBACK, ran)
-        np.testing.assert_array_equal(f.ols_feasible, f.iterations == 0)
-        self.assertGreater(
-            int((f.method[self.fitted] == fallback.METHOD_FALLBACK).sum()), 0
-        )
+        fallbacks = 0
+        for _, f, fitted in self._each():
+            index = np.searchsorted(LOCAL.term_counts, f.num_terms[fitted])
+            iterations = f.iterations[fitted]
+            ran = iterations[np.arange(len(index)), index] > 0
+            np.testing.assert_array_equal(
+                f.method[fitted] == fallback.METHOD_FALLBACK, ran
+            )
+            np.testing.assert_array_equal(f.ols_feasible[fitted], iterations == 0)
+            fallbacks += int(ran.sum())
+        self.assertGreater(fallbacks, 0)
 
     def test_chosen_fits_are_valid_and_zero_padded(self):
         """A rebuilt fit is increasing at DEFAULT_Y, and its padding is zero."""
-        f = self.fits
-        for i in np.flatnonzero(self.fitted)[:8]:
-            k = int(f.num_terms[i])
-            metalog = Metalog(metalog_params=RAIN.params(k), a=f.coefficients[i, :k])
-            q = np.asarray(metalog.ppf(np.asarray(DEFAULT_Y)))
-            self.assertTrue(np.all(np.diff(q) > 0))
-            self.assertTrue(np.all(np.abs(f.coefficients[i, k:]) == 0))
+        for _, f, fitted in self._each():
+            for i in np.flatnonzero(fitted)[:8]:
+                k = int(f.num_terms[i])
+                metalog = Metalog(
+                    metalog_params=RAIN.params(k), a=f.coefficients[i, :k]
+                )
+                q = np.asarray(metalog.ppf(np.asarray(DEFAULT_Y)))
+                self.assertTrue(np.all(np.diff(q) > 0))
+                self.assertTrue(np.all(np.abs(f.coefficients[i, k:]) == 0))
 
-    def test_skips_pass_through(self):
-        """Rows prepare skipped keep their reason; nothing is marked uncertified."""
-        np.testing.assert_array_equal(self.fits.skip, np.asarray(self.prepared.skip))
+    def test_rows_that_are_not_fit_hold_filler(self):
+        """Skips pass through; unfit rows hold filler, and the fixed row's quantiles."""
+        for p, f, fitted in self._each():
+            np.testing.assert_array_equal(f.skip, np.asarray(p.skip))
+            self.assertTrue(np.all(f.num_terms[~fitted] == LOCAL.term_counts[0]))
+            self.assertTrue(np.all(np.isnan(f.ks[~fitted])))
+            self.assertTrue(np.all(f.coefficients[~fitted] == 0))
+            self.assertTrue(np.all(f.iterations[~fitted] == 0))
+            np.testing.assert_allclose(
+                np.asarray(p.x)[~fitted],
+                np.broadcast_to(self.dummy, ((~fitted).sum(), len(DEFAULT_Y))),
+                rtol=1e-12,
+            )
+
+    def test_fitting_together_matches_fitting_alone(self):
+        """A batch's fits don't depend on the batches it's gathered with.
+
+        The solver's coefficients vary in about the ninth digit with a batch's
+        makeup, so they're compared to a tolerance; the choices are exact.
+        """
+        for p, f, fitted in self._each():
+            alone = self._fit([p])[0]
+            np.testing.assert_array_equal(alone.skip, f.skip)
+            for name in ("num_terms", "method", "iterations", "ols_feasible"):
+                np.testing.assert_array_equal(
+                    getattr(alone, name)[fitted], getattr(f, name)[fitted], name
+                )
+            np.testing.assert_allclose(alone.ks[fitted], f.ks[fitted], rtol=1e-6)
+            np.testing.assert_allclose(
+                alone.coefficients[fitted],
+                f.coefficients[fitted],
+                rtol=1e-6,
+                atol=1e-9,
+            )
+
+
+class DummyRowTest(absltest.TestCase):
+    """The fixed row is inside the bounds, and OLS fits it at every term count."""
+
+    def test_the_fixed_row_needs_no_exchange_method(self):
+        """For each boundedness, the solver keeps the fixed row's OLS fits."""
+        variants = {
+            "lower": RAIN,
+            "unbounded": dataclasses.replace(RAIN, boundedness="UNBOUNDED"),
+            "upper": dataclasses.replace(
+                RAIN, boundedness="STRICTLY_UPPER_BOUND", upper_bound=40.0
+            ),
+            "bounded": dataclasses.replace(
+                RAIN, boundedness="BOUNDED", lower_bound=2.0, upper_bound=7.0
+            ),
+        }
+        for label, variable in variants.items():
+            with self.subTest(label):
+                settings = prepare.settings_for(variable, LOCAL)
+                dummy = np.asarray(prepare.dummy_quantiles(settings))
+                if settings.lower is not None:
+                    self.assertGreater(dummy.min(), settings.lower)
+                if settings.upper is not None:
+                    self.assertLess(dummy.max(), settings.upper)
+                self.assertTrue(np.all(np.diff(dummy) > 0))
+                result = fallback._grid(
+                    jnp.tile(dummy, (LOCAL.batch_groups, 1)),
+                    variable.params(3),
+                    LOCAL.term_counts,
+                    LOCAL.chunk_size,
+                )
+                self.assertTrue(np.all(np.asarray(result.iterations) == 0))
+                self.assertTrue(np.all(np.asarray(result.feasible)))
+
+
+class GatherTest(absltest.TestCase):
+    """Only fitted rows are fit, in fixed sizes, and results go back to their rows."""
+
+    def test_fit_sizes(self):
+        """Full batches, then the rest padded to a power of two in range."""
+        self.assertEqual(fallback.fit_sizes(0, 131072), [])
+        self.assertEqual(fallback.fit_sizes(10, 131072), [1024])
+        self.assertEqual(fallback.fit_sizes(25195, 131072), [32768])
+        self.assertEqual(fallback.fit_sizes(131072, 131072), [131072])
+        self.assertEqual(fallback.fit_sizes(300000, 131072), [131072, 131072, 65536])
+        self.assertEqual(fallback.fit_sizes(95, 64), [64, 64])
+        self.assertEqual(fallback.fit_sizes(3, 64), [64])
+
+    def test_results_return_to_their_rows(self):
+        """Rows from several batches are fit together; each gets its own fit back.
+
+        A fake grid stands in for fit_grid: each fit's KS and first coefficient are
+        its row's marker value, and two markers can't be certified.
+        """
+        fitted, skipped = prepare.Skip.FITTED, prepare.Skip.TOO_FEW_VALUES
+        skips = [
+            [fitted, skipped, fitted, fitted, prepare.Skip.PADDING],
+            [skipped, skipped],
+            [fitted, fitted, skipped, fitted],
+        ]
+        terms, width, unfit, padding = (3, 5), len(DEFAULT_Y), -1.0, -2.0
+        batches = []
+        for b, skip in enumerate(skips):
+            skip = np.asarray(skip, dtype=np.int32)
+            x = np.full((len(skip), width), unfit)
+            x[skip == fitted] = (100.0 * b + np.flatnonzero(skip == fitted))[:, None]
+            zeros = jnp.zeros(len(skip), dtype=jnp.int32)
+            batches.append(
+                prepare.Prepared(
+                    x=jnp.asarray(x),
+                    n=zeros,
+                    distinct=zeros,
+                    at_floor=zeros,
+                    skip=jnp.asarray(skip),
+                    eligible=jnp.ones((len(skip), len(terms)), dtype=bool),
+                )
+            )
+        bad = [2.0, 203.0]
+        sizes, seen = [], set()
+
+        def fake_grid(batch, params, term_counts, chunk_size):
+            v = np.asarray(batch)[:, 0]
+            sizes.append(len(v))
+            seen.update(v.tolist())
+            if np.isin(v, bad).any():
+                raise checkify.JaxRuntimeError("not certified")
+            a = np.zeros((len(v), len(term_counts), max(term_counts)))
+            a[:, :, 0] = v[:, None]
+            return SimpleNamespace(
+                ks_dist=jnp.asarray(v[:, None] + np.array([0.0, 0.5])),
+                iterations=jnp.zeros((len(v), len(term_counts)), dtype=jnp.int32),
+                metalog=SimpleNamespace(a=jnp.asarray(a)),
+            )
+
+        with mock.patch.object(fallback, "_grid", fake_grid):
+            fits = fallback.fit_batches(
+                batches, None, terms, jnp.full(width, padding), most=4
+            )
+        self.assertNotIn(unfit, seen)
+        self.assertEqual(set(sizes), {4})
+        for b, (skip, f) in enumerate(zip(skips, fits, strict=True)):
+            for r, reason in enumerate(skip):
+                marker = 100.0 * b + r
+                if reason == fitted and marker not in bad:
+                    self.assertEqual(f.skip[r], fitted)
+                    self.assertEqual(f.ks[r], marker)
+                    self.assertEqual(f.coefficients[r, 0], marker)
+                    self.assertEqual(f.num_terms[r], 3)
+                else:
+                    expected = (
+                        fallback.Certification.NOT_CERTIFIED
+                        if reason == fitted
+                        else reason
+                    )
+                    self.assertEqual(f.skip[r], expected)
+                    self.assertTrue(np.isnan(f.ks[r]))
+
+    def test_a_batch_with_nothing_to_fit_is_not_fit(self):
+        """No fitted rows: no fit at all, and every row holds filler."""
+        skip = jnp.full(3, prepare.Skip.TOO_FEW_VALUES, dtype=jnp.int32)
+        zeros = jnp.zeros(3, dtype=jnp.int32)
+        empty = prepare.Prepared(
+            jnp.zeros((3, len(DEFAULT_Y))),
+            zeros,
+            zeros,
+            zeros,
+            skip,
+            jnp.ones((3, 2), dtype=bool),
+        )
+        with mock.patch.object(fallback, "_grid") as grid:
+            (fits,) = fallback.fit_batches(
+                [empty], None, (3, 5), jnp.zeros(len(DEFAULT_Y)), most=4
+            )
+        grid.assert_not_called()
+        np.testing.assert_array_equal(fits.skip, np.asarray(skip))
 
 
 class ChunkSizeTest(absltest.TestCase):

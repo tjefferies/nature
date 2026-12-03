@@ -253,18 +253,16 @@ class _Progress:
         """Count from now; ``every`` defaults to PROGRESS_S."""
         self.unit_id, self.every = unit_id, every or PROGRESS_S
         self.began = time.time()
-        self.reader_batches = self.row_batches = self.fits = 0
+        self.reader_batches = self.fits = 0
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._log_until_stopped, daemon=True)
 
     def _log_until_stopped(self) -> None:
         while not self._stop.wait(self.every):
             log.info(
-                "unit %s: %d reader batches (%d row batches) done, %s fits so far, "
-                "%s in",
+                "unit %s: %d reader batches done, %s fits so far, %s in",
                 self.unit_id,
                 self.reader_batches,
-                self.row_batches,
                 f"{self.fits:,}",
                 logs.duration(time.time() - self.began),
             )
@@ -311,21 +309,28 @@ def fit_unit(
             _batches(store, unit, codes[name], plan, groups), seconds
         ):
             records: list[tuple[bytes, bytes]] = []
-            for rows in batch:
-                t = time.perf_counter()
-                prepared = jax.block_until_ready(
+            t = time.perf_counter()
+            prepared = jax.block_until_ready(
+                [
                     prepare.prepare(rows.values, rows.group_id, settings)
-                )
-                seconds["prepare"] += time.perf_counter() - t
-                t = time.perf_counter()
-                fits = fallback.fit_batch(
-                    prepared, params, plan.term_counts, dummy, plan.chunk_size
-                )
-                seconds["fit"] += time.perf_counter() - t
-                t = time.perf_counter()
-                fitted = stats.add_batch(
-                    rows, prepared, fits, plan.term_counts, first_year
-                )
+                    for rows in batch
+                ]
+            )
+            seconds["prepare"] += time.perf_counter() - t
+            t = time.perf_counter()
+            # The reader batch's groups are fit together, without its padding
+            fitted_batches = fallback.fit_batches(
+                prepared,
+                params,
+                plan.term_counts,
+                dummy,
+                plan.batch_groups,
+                plan.chunk_size,
+            )
+            seconds["fit"] += time.perf_counter() - t
+            t = time.perf_counter()
+            for rows, one, fits in zip(batch, prepared, fitted_batches, strict=True):
+                fitted = stats.add_batch(rows, one, fits, plan.term_counts, first_year)
                 if fitted.any():
                     keys = schema.encode_keys(
                         codes[name], rows.location[fitted], rows.month[fitted]
@@ -337,15 +342,12 @@ def fit_unit(
                         lower=variable.lower_bound,
                         upper=variable.upper_bound,
                         ks=fits.ks[fitted],
-                        n=np.asarray(prepared.n)[fitted],
+                        n=np.asarray(one.n)[fitted],
                         ks_by_terms=fits.ks_by_terms[fitted],
                         ols_feasible=fits.ols_feasible[fitted],
                         coefficients=fits.coefficients[fitted],
                     )
                     records += zip(keys, values, strict=True)
-                seconds["write"] += time.perf_counter() - t
-                progress.row_batches += 1
-            t = time.perf_counter()
             records.sort()
             if records and writer is None:
                 writer = SstFileWriter(options=schema.options())

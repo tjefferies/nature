@@ -12,10 +12,14 @@ once:
   its own.
 
 ``prepare`` then works on the device: it counts each group's values and distinct
-values, records why a group can't be fit, dequantizes the values, swaps unfit and
-filler rows for a fixed valid row (so NaN never reaches the fitter), and summarizes
-each row by its quantiles at DEFAULT_Y. It also says which term counts each group
-has enough distinct values for.
+values, records why a group can't be fit, dequantizes the values, and summarizes
+each row by its quantiles at DEFAULT_Y, with a fixed valid row's quantiles for unfit
+and filler rows (so NaN never reaches the fitter). It also says which term counts
+each group has enough distinct values for.
+
+These shapes are for reading and preparing, where the work follows the values. The
+fitter's work follows the rows instead, so ``fallback.fit_batches`` fits only the
+groups marked FITTED, gathered into batches of their own.
 """
 
 import enum
@@ -284,29 +288,30 @@ def settings_for(variable, plan) -> Settings:
     )
 
 
-def _dummy_row(slots: int, settings: Settings) -> jax.Array:
-    """A fixed row strictly inside the variable's bounds, for rows that aren't fit."""
-    if settings.lower is not None and settings.upper is not None:
-        span = settings.upper - settings.lower
-        return settings.lower + span * jnp.linspace(0.25, 0.75, slots)
-    if settings.lower is not None:
-        return settings.lower + 1.0 + jnp.linspace(0.0, 1.0, slots)
-    if settings.upper is not None:
-        return settings.upper - 2.0 + jnp.linspace(0.0, 1.0, slots)
-    return jnp.linspace(0.0, 1.0, slots)
-
-
 def dummy_quantiles(settings: Settings) -> jax.Array:
-    """The fixed row's quantiles at DEFAULT_Y: what an unfit row is fit as.
+    """The fixed row's quantiles at DEFAULT_Y: what padding and swapped-out rows hold.
+
+    They're a standard logistic distribution's quantiles, carried inside the
+    variable's bounds by the inverse of the metalog's own transform (log, -log or
+    logit). On the metalog's scale they're exactly a 2-term metalog, so OLS fits
+    them exactly at every term count and the fit is feasible: the solver keeps it
+    without the exchange method, and a fit batch's padding costs little.
 
     Args:
         settings: The variable's Settings, for its bounds.
 
     Returns:
-        jax.Array: float64 (len(DEFAULT_Y),).
+        jax.Array: float64 (len(DEFAULT_Y),), strictly inside the bounds.
     """
-    y = jnp.asarray(DEFAULT_Y)
-    return jnp.quantile(_dummy_row(len(DEFAULT_Y), settings).astype(jnp.float64), y)
+    y = jnp.asarray(DEFAULT_Y, dtype=jnp.float64)
+    z = jnp.log(y / (1 - y))
+    if settings.lower is not None and settings.upper is not None:
+        return settings.lower + (settings.upper - settings.lower) * jax.nn.sigmoid(z)
+    if settings.lower is not None:
+        return settings.lower + jnp.exp(z)
+    if settings.upper is not None:
+        return settings.upper - jnp.exp(-z)
+    return z
 
 
 def _noise(group_id: jax.Array, slots: int, seed: int) -> jax.Array:
@@ -363,9 +368,13 @@ def prepare(values: jax.Array, group_id: jax.Array, settings: Settings) -> Prepa
     if settings.upper is not None:
         noise = jnp.minimum(noise, (settings.upper - v) / 2)
     fitted = (skip == Skip.FITTED)[:, None]
-    dummy = _dummy_row(v.shape[1], settings)[None, :]
-    rows = jnp.where(fitted, jnp.where(valid, v + noise, jnp.nan), dummy)
-    x = jnp.nanquantile(rows, jnp.asarray(DEFAULT_Y), axis=1).T
+    rows = jnp.where(fitted & valid, v + noise, jnp.nan)
+    # A row that isn't fit has no values left, and takes the fixed row's quantiles
+    x = jnp.where(
+        fitted,
+        jnp.nanquantile(rows, jnp.asarray(DEFAULT_Y), axis=1).T,
+        dummy_quantiles(settings)[None, :],
+    )
     terms = jnp.asarray(settings.term_counts)
     eligible = distinct[:, None] >= settings.distinct_per_term * terms[None, :]
     # A row that isn't fit still needs one eligible term count, so selection is defined

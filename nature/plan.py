@@ -96,7 +96,8 @@ class Plan:
         sha256: The SHA-256 of its canonical JSON.
         term_counts: The term counts every group is fit at, ascending.
         seed: The seed for dequantization noise.
-        batch_groups: Groups per dense batch (B); every batch is padded to it.
+        batch_groups: Groups per dense batch (B), which every dense batch is padded
+            to; also the most groups in one fit batch.
         chunk_size: The most fits the Feasible solver runs in one call (fit_grid's
             ``chunk_size``), a power of two; None for metalog-jax's default. The
             solver compiles the powers of two from 64 up to it, once per term count.

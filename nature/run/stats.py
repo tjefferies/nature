@@ -80,7 +80,7 @@ class VariableStats:
         Args:
             rows: The batch's rows, with filler.
             prepared: Its ``prepare`` output.
-            fits: Its ``fit_batch`` output.
+            fits: Its Fits, from ``fit_batches``.
             term_counts: The run's term counts.
             first_year: The store's first year, for per-year counts.
 
