@@ -1,0 +1,127 @@
+{
+ "run": "isd-20261203T031451Z",
+ "dataset": "isd",
+ "deadline": 1796282092.2347798,
+ "image": "ghcr.io/tjefferies/nature@sha256:ba5b7355da368ffac4d59f6fe1ed2f64715936fcf4a854b53bc508b7bf432992",
+ "plan_sha256": "c7f9243c28e2b4a406f3d3b0e6c630703c2bb70a6d257ab3b080d512e5e82a19",
+ "volume": {
+  "id": "23uyzdaj36",
+  "dataCenter": "US-MO-1",
+  "size": 10
+ },
+ "data_volume": "cmwznxit6000007led9v448hw",
+ "created": "2026-12-03T03:15:00+00:00",
+ "last_status": {
+  "t78uib70akv5ka": {
+   "run": "isd-20261203T031451Z",
+   "dataset": "isd",
+   "pod": 1,
+   "pods": 4,
+   "gpu": "h100-sxm",
+   "state": "done",
+   "assigned": 8,
+   "done_here": 8,
+   "groups_per_s": 3267.5233779495566,
+   "done_total": 30,
+   "units_total": 30,
+   "updated": "2026-12-03T03:25:57+00:00"
+  },
+  "z2lrhiic7m7hyh": {
+   "run": "isd-20261203T031451Z",
+   "dataset": "isd",
+   "pod": 0,
+   "pods": 4,
+   "gpu": "h100-sxm",
+   "state": "done",
+   "assigned": 8,
+   "done_here": 8,
+   "groups_per_s": 4899.960921429416,
+   "done_total": 29,
+   "units_total": 30,
+   "updated": "2026-12-03T03:25:56+00:00"
+  },
+  "o9hwb76bf6z181": {
+   "run": "isd-20261203T031451Z",
+   "dataset": "isd",
+   "pod": 2,
+   "pods": 4,
+   "gpu": "h100-sxm",
+   "state": "done",
+   "assigned": 7,
+   "done_here": 7,
+   "groups_per_s": 5303.261537228089,
+   "done_total": 23,
+   "units_total": 30,
+   "updated": "2026-12-03T03:24:22+00:00"
+  },
+  "z2f63ax0uvpymh": {
+   "run": "isd-20261203T031451Z",
+   "dataset": "isd",
+   "pod": 3,
+   "pods": 4,
+   "gpu": "h100-sxm",
+   "state": "done",
+   "assigned": 7,
+   "done_here": 7,
+   "groups_per_s": 5193.895472945786,
+   "done_total": 26,
+   "units_total": 30,
+   "updated": "2026-12-03T03:24:40+00:00"
+  },
+  "2nptba0m74y2pv": {
+   "state": "merged",
+   "run": "isd-20261203T031451Z",
+   "dataset": "isd",
+   "database": "/fits/isd.rocksdb",
+   "fits": 1697745,
+   "ssts": 30,
+   "units": 30,
+   "merged": "2026-12-03T03:34:42+00:00",
+   "fits_per_unit_p50": 60984.0,
+   "updated": "2026-12-03T03:34:48+00:00"
+  }
+ },
+ "pods": [
+  {
+   "pod": 0,
+   "pod_id": "z2lrhiic7m7hyh",
+   "gpu": "h100-sxm",
+   "created": "2026-12-03T03:14:54+00:00",
+   "terminated": "2026-12-03T03:26:47+00:00"
+  },
+  {
+   "pod": 1,
+   "pod_id": "t78uib70akv5ka",
+   "gpu": "h100-sxm",
+   "created": "2026-12-03T03:14:56+00:00",
+   "terminated": "2026-12-03T03:26:49+00:00"
+  },
+  {
+   "pod": 2,
+   "pod_id": "o9hwb76bf6z181",
+   "gpu": "h100-sxm",
+   "created": "2026-12-03T03:14:58+00:00",
+   "terminated": "2026-12-03T03:24:43+00:00"
+  },
+  {
+   "pod": 3,
+   "pod_id": "z2f63ax0uvpymh",
+   "gpu": "h100-sxm",
+   "created": "2026-12-03T03:15:00+00:00",
+   "terminated": "2026-12-03T03:24:45+00:00"
+  },
+  {
+   "pod_id": "2nptba0m74y2pv",
+   "gpu": "cpu",
+   "created": "2026-12-03T03:29:53+00:00"
+  }
+ ],
+ "charges_usd": {
+  "z2lrhiic7m7hyh": 0,
+  "t78uib70akv5ka": 0,
+  "o9hwb76bf6z181": 0,
+  "z2f63ax0uvpymh": 0,
+  "2nptba0m74y2pv": 0
+ },
+ "fetched": "2026-12-03T03:36:23+00:00"
+}

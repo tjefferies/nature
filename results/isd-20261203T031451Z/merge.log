@@ -1,0 +1,149 @@
+2026-12-03T03:33:28Z INFO    nature.pod: merge for run isd-20261203T031451Z: dataset isd, pod 0 of 1, GPU cpu
+2026-12-03T03:33:28Z INFO    nature.pod: image 0.1.0 (commit f57b58d1cd00); JAX 0.12.1, metalog-jax 3.0.2 on cpu:cpu; plan c7f9243c28e2, solver chunks of 65536
+2026-12-03T03:33:28Z INFO    nature.pod: deadline 2026-12-03T05:29:52Z, in 1h56m
+2026-12-03T03:33:28Z INFO    nature.pod: this log is also kept at /fits/isd-20261203T031451Z/logs/merge.log
+2026-12-03T03:33:28Z INFO    nature.pod: serving the results on port 8000
+2026-12-03T03:33:29Z INFO    nature.merge: run isd-20261203T031451Z: 30 of 30 units are done
+2026-12-03T03:33:32Z INFO    nature.merge: building the database from 30 SSTs, 1,697,745 fits
+2026-12-03T03:34:42Z INFO    nature.merge: recounted the database's fits: 1,697,745
+2026-12-03T03:34:42Z INFO    nature.merge: wrote /fits/isd.rocksdb in 70.4s
+2026-12-03T03:34:43Z INFO    nature.merge: wrote results.jsonl (1 lines) and merge.json
+2026-12-03T03:34:44Z WARNING jax._src.dispatch: Finished tracing _reduce_min for jit in 0.000600815 sec
+2026-12-03T03:34:44Z WARNING jax._src.interpreters.pxla: Compiling jit(_reduce_min) with global shapes and types (ShapedArray(float64[3]),). Argument mapping: (UnspecifiedValue,).
+2026-12-03T03:34:44Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_reduce_min) in 0.000975847 sec
+2026-12-03T03:34:44Z WARNING jax._src.compiler: Persistent compilation cache hit for 'jit__reduce_min' with key 'jit__reduce_min-1b0441d3d42c18656569f115ba497ba8b9dc3d0ebdcf9134454d91ca32919597'
+2026-12-03T03:34:44Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_reduce_min) in 0.078485966 sec
+2026-12-03T03:34:44Z WARNING jax._src.dispatch: Finished tracing _reduce_max for jit in 0.000900745 sec
+2026-12-03T03:34:44Z WARNING jax._src.interpreters.pxla: Compiling jit(_reduce_max) with global shapes and types (ShapedArray(float64[3]),). Argument mapping: (UnspecifiedValue,).
+2026-12-03T03:34:44Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_reduce_max) in 0.001460791 sec
+2026-12-03T03:34:44Z WARNING jax._src.compiler: Persistent compilation cache hit for 'jit__reduce_max' with key 'jit__reduce_max-d761ae90703146a80d769a535b0772fd4a466b32baa5c1738502d09a7ba50e53'
+2026-12-03T03:34:44Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_reduce_max) in 0.068866730 sec
+2026-12-03T03:34:44Z WARNING jax._src.dispatch: Finished tracing greater for jit in 0.000786304 sec
+2026-12-03T03:34:44Z WARNING jax._src.interpreters.pxla: Compiling jit(greater) with global shapes and types (ShapedArray(float64[]), ShapedArray(int64[], weak_type=True)). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T03:34:44Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(greater) in 0.005974770 sec
+2026-12-03T03:34:44Z WARNING jax._src.compiler: Persistent compilation cache hit for 'jit_greater' with key 'jit_greater-73f29a8225dd2abc9a0ce0dd09d1b3dd268bf81b9c2eb0460b0bb98b81481437'
+2026-12-03T03:34:44Z WARNING jax._src.dispatch: Finished XLA compilation of jit(greater) in 0.061528206 sec
+2026-12-03T03:34:44Z WARNING jax._src.dispatch: Finished tracing less for jit in 0.000790834 sec
+2026-12-03T03:34:44Z WARNING jax._src.interpreters.pxla: Compiling jit(less) with global shapes and types (ShapedArray(float64[]), ShapedArray(int64[], weak_type=True)). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T03:34:44Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(less) in 0.001752377 sec
+2026-12-03T03:34:45Z WARNING jax._src.compiler: Persistent compilation cache hit for 'jit_less' with key 'jit_less-38fcdc79b74b1b22da963ad2dffd8b21459e8e72a505e1d3b39d1d05ea861fb7'
+2026-12-03T03:34:45Z WARNING jax._src.dispatch: Finished XLA compilation of jit(less) in 0.065007925 sec
+2026-12-03T03:34:45Z WARNING jax._src.dispatch: Finished tracing _reduce_min for jit in 0.000948668 sec
+2026-12-03T03:34:45Z WARNING jax._src.interpreters.pxla: Compiling jit(_reduce_min) with global shapes and types (ShapedArray(float64[105]),). Argument mapping: (UnspecifiedValue,).
+2026-12-03T03:34:45Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_reduce_min) in 0.001440525 sec
+2026-12-03T03:34:45Z WARNING jax._src.compiler: Persistent compilation cache hit for 'jit__reduce_min' with key 'jit__reduce_min-bbfd6b7c7137d999aca150ba0ca38c4cf6fda9e118f9de259190d50f14d2ba0e'
+2026-12-03T03:34:45Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_reduce_min) in 0.064206123 sec
+2026-12-03T03:34:45Z WARNING jax._src.dispatch: Finished tracing _reduce_max for jit in 0.000922918 sec
+2026-12-03T03:34:45Z WARNING jax._src.interpreters.pxla: Compiling jit(_reduce_max) with global shapes and types (ShapedArray(float64[105]),). Argument mapping: (UnspecifiedValue,).
+2026-12-03T03:34:45Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_reduce_max) in 0.001372814 sec
+2026-12-03T03:34:45Z WARNING jax._src.compiler: Persistent compilation cache hit for 'jit__reduce_max' with key 'jit__reduce_max-776cbf905ae079e3467c9a64da469860fea5328a9a93d2062c32f2730b569b49'
+2026-12-03T03:34:45Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_reduce_max) in 0.060733557 sec
+2026-12-03T03:34:45Z WARNING jax._src.dispatch: Finished tracing _pdf for jit in 0.022217751 sec
+2026-12-03T03:34:45Z WARNING jax._src.interpreters.pxla: Compiling jit(_pdf) with global shapes and types (ShapedArray(float64[9]), ShapedArray(float64[105])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T03:34:45Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_pdf) in 0.012767553 sec
+2026-12-03T03:34:45Z WARNING jax._src.compiler: Persistent compilation cache hit for 'jit__pdf' with key 'jit__pdf-6460f2a199047f7d88272a2f2061cc03fd3a942105fd14aeaf00821ac9600a26'
+2026-12-03T03:34:45Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_pdf) in 0.066679478 sec
+2026-12-03T03:34:45Z WARNING jax._src.dispatch: Finished tracing greater for jit in 0.000755548 sec
+2026-12-03T03:34:45Z WARNING jax._src.interpreters.pxla: Compiling jit(greater) with global shapes and types (ShapedArray(float64[105]), ShapedArray(int64[], weak_type=True)). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T03:34:45Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(greater) in 0.001676559 sec
+2026-12-03T03:34:45Z WARNING jax._src.compiler: Persistent compilation cache hit for 'jit_greater' with key 'jit_greater-fdf2ed20f505740dca1f86e127b1589bda210a0364986e9a4d9c5ccb6109bee1'
+2026-12-03T03:34:45Z WARNING jax._src.dispatch: Finished XLA compilation of jit(greater) in 0.059984207 sec
+2026-12-03T03:34:45Z WARNING jax._src.dispatch: Finished tracing _reduce_all for jit in 0.000967503 sec
+2026-12-03T03:34:45Z WARNING jax._src.interpreters.pxla: Compiling jit(_reduce_all) with global shapes and types (ShapedArray(bool[105]),). Argument mapping: (UnspecifiedValue,).
+2026-12-03T03:34:45Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_reduce_all) in 0.001479149 sec
+2026-12-03T03:34:45Z WARNING jax._src.compiler: Persistent compilation cache hit for 'jit__reduce_all' with key 'jit__reduce_all-e2feafd4ab7c708e07520e4b8f8327534c72c4208c41f51addcafcf9ae2c2e0a'
+2026-12-03T03:34:45Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_reduce_all) in 0.060292482 sec
+2026-12-03T03:34:45Z WARNING jax._src.dispatch: Finished tracing logical_not for jit in 0.000493050 sec
+2026-12-03T03:34:45Z WARNING jax._src.interpreters.pxla: Compiling jit(logical_not) with global shapes and types (ShapedArray(bool[]),). Argument mapping: (UnspecifiedValue,).
+2026-12-03T03:34:45Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(logical_not) in 0.001278162 sec
+2026-12-03T03:34:45Z WARNING jax._src.compiler: Persistent compilation cache hit for 'jit_logical_not' with key 'jit_logical_not-38de8a8714a19e5024d747ade1bb52137ddf5dce32f92718270141dffdeb4a8b'
+2026-12-03T03:34:45Z WARNING jax._src.dispatch: Finished XLA compilation of jit(logical_not) in 0.055228949 sec
+2026-12-03T03:34:45Z WARNING jax._src.dispatch: Finished tracing _ppf for jit in 0.014226913 sec
+2026-12-03T03:34:45Z WARNING jax._src.interpreters.pxla: Compiling jit(_ppf) with global shapes and types (ShapedArray(float64[9]), ShapedArray(float64[3])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T03:34:45Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_ppf) in 0.010920525 sec
+2026-12-03T03:34:45Z WARNING jax._src.compiler: Persistent compilation cache hit for 'jit__ppf' with key 'jit__ppf-8deef791672478c4e80a7c3d67b9204b2245de7ad5ead19561ee4a10f165c0a8'
+2026-12-03T03:34:45Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_ppf) in 0.066939592 sec
+2026-12-03T03:34:45Z WARNING jax._src.dispatch: Finished tracing _pdf for jit in 0.011401415 sec
+2026-12-03T03:34:45Z WARNING jax._src.interpreters.pxla: Compiling jit(_pdf) with global shapes and types (ShapedArray(float64[12]), ShapedArray(float64[105])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T03:34:45Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_pdf) in 0.015438080 sec
+2026-12-03T03:34:45Z WARNING jax._src.compiler: Persistent compilation cache hit for 'jit__pdf' with key 'jit__pdf-5818f505267e8b7d88317e4c92cf86c0db93d7032f0325ead53804453554e0e5'
+2026-12-03T03:34:45Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_pdf) in 0.049920082 sec
+2026-12-03T03:34:45Z WARNING jax._src.dispatch: Finished tracing _ppf for jit in 0.007049084 sec
+2026-12-03T03:34:45Z WARNING jax._src.interpreters.pxla: Compiling jit(_ppf) with global shapes and types (ShapedArray(float64[12]), ShapedArray(float64[3])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T03:34:45Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_ppf) in 0.013001680 sec
+2026-12-03T03:34:46Z WARNING jax._src.compiler: Persistent compilation cache hit for 'jit__ppf' with key 'jit__ppf-24ae178c4689ee351af757af6956e74e96c3f4bdc2c488553da3dd9156c2e158'
+2026-12-03T03:34:46Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_ppf) in 0.101358652 sec
+2026-12-03T03:34:46Z WARNING jax._src.dispatch: Finished tracing _pdf for jit in 0.006267786 sec
+2026-12-03T03:34:46Z WARNING jax._src.interpreters.pxla: Compiling jit(_pdf) with global shapes and types (ShapedArray(float64[7]), ShapedArray(float64[105])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T03:34:46Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_pdf) in 0.014652014 sec
+2026-12-03T03:34:46Z WARNING jax._src.compiler: Persistent compilation cache hit for 'jit__pdf' with key 'jit__pdf-701302df1ebeef564bf3731732b88502ae3c6d91b1c3dac6209b8e68ee5fb27f'
+2026-12-03T03:34:46Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_pdf) in 0.067776203 sec
+2026-12-03T03:34:46Z WARNING jax._src.dispatch: Finished tracing _ppf for jit in 0.004167557 sec
+2026-12-03T03:34:46Z WARNING jax._src.interpreters.pxla: Compiling jit(_ppf) with global shapes and types (ShapedArray(float64[7]), ShapedArray(float64[3])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T03:34:46Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_ppf) in 0.010110617 sec
+2026-12-03T03:34:46Z WARNING jax._src.compiler: Persistent compilation cache hit for 'jit__ppf' with key 'jit__ppf-cf76b4288f4d2e2c179916865f2257216560ada02fdfbac822f239f16d8dbf52'
+2026-12-03T03:34:46Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_ppf) in 0.083143234 sec
+2026-12-03T03:34:46Z WARNING jax._src.dispatch: Finished tracing _pdf for jit in 0.002212524 sec
+2026-12-03T03:34:46Z WARNING jax._src.interpreters.pxla: Compiling jit(_pdf) with global shapes and types (ShapedArray(float64[3]), ShapedArray(float64[105])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T03:34:46Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_pdf) in 0.006622314 sec
+2026-12-03T03:34:46Z WARNING jax._src.compiler: Persistent compilation cache hit for 'jit__pdf' with key 'jit__pdf-97ba2c31d0cb3f343b48dc000894ff56255237f8b7be147f4698446f5993bfd0'
+2026-12-03T03:34:46Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_pdf) in 0.068754911 sec
+2026-12-03T03:34:46Z WARNING jax._src.dispatch: Finished tracing _ppf for jit in 0.001987696 sec
+2026-12-03T03:34:46Z WARNING jax._src.interpreters.pxla: Compiling jit(_ppf) with global shapes and types (ShapedArray(float64[3]), ShapedArray(float64[3])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T03:34:46Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_ppf) in 0.006199121 sec
+2026-12-03T03:34:46Z WARNING jax._src.compiler: Persistent compilation cache hit for 'jit__ppf' with key 'jit__ppf-1c127563313966a29b5982d79efbeb8ccd6d8434c2e64b5b62c3cc1777af9a79'
+2026-12-03T03:34:46Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_ppf) in 0.103078127 sec
+2026-12-03T03:34:46Z WARNING jax._src.dispatch: Finished tracing _pdf for jit in 0.004287004 sec
+2026-12-03T03:34:46Z WARNING jax._src.interpreters.pxla: Compiling jit(_pdf) with global shapes and types (ShapedArray(float64[5]), ShapedArray(float64[105])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T03:34:46Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_pdf) in 0.008527994 sec
+2026-12-03T03:34:46Z WARNING jax._src.compiler: Persistent compilation cache hit for 'jit__pdf' with key 'jit__pdf-682313d54b73d56638c3b379e807f4830654aff6106f9cf3c612320517e084a5'
+2026-12-03T03:34:46Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_pdf) in 0.073056698 sec
+2026-12-03T03:34:46Z WARNING jax._src.dispatch: Finished tracing _ppf for jit in 0.002914906 sec
+2026-12-03T03:34:46Z WARNING jax._src.interpreters.pxla: Compiling jit(_ppf) with global shapes and types (ShapedArray(float64[5]), ShapedArray(float64[3])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T03:34:46Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_ppf) in 0.008376122 sec
+2026-12-03T03:34:46Z WARNING jax._src.compiler: Persistent compilation cache hit for 'jit__ppf' with key 'jit__ppf-9280a88c80dbdcf6efc545a563857cfc9463a8fa16ef8402a0672d2fb86a537e'
+2026-12-03T03:34:46Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_ppf) in 0.084428549 sec
+2026-12-03T03:34:46Z WARNING jax._src.dispatch: Finished tracing _reduce_min for jit in 0.000440836 sec
+2026-12-03T03:34:46Z WARNING jax._src.interpreters.pxla: Compiling jit(_reduce_min) with global shapes and types (ShapedArray(float64[9]),). Argument mapping: (UnspecifiedValue,).
+2026-12-03T03:34:46Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_reduce_min) in 0.000766277 sec
+2026-12-03T03:34:47Z WARNING jax._src.compiler: Persistent compilation cache hit for 'jit__reduce_min' with key 'jit__reduce_min-b06d0e727f5a39e8f3f257561e823a6913d093379e954d3f3ca7993e53f95e09'
+2026-12-03T03:34:47Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_reduce_min) in 0.072893620 sec
+2026-12-03T03:34:47Z WARNING jax._src.dispatch: Finished tracing _reduce_max for jit in 0.000897169 sec
+2026-12-03T03:34:47Z WARNING jax._src.interpreters.pxla: Compiling jit(_reduce_max) with global shapes and types (ShapedArray(float64[9]),). Argument mapping: (UnspecifiedValue,).
+2026-12-03T03:34:47Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_reduce_max) in 0.001443148 sec
+2026-12-03T03:34:47Z WARNING jax._src.compiler: Persistent compilation cache hit for 'jit__reduce_max' with key 'jit__reduce_max-d1b5fb7f610042ca2018f70c77dee974dc1bc2657e309728130ce7973b93a18b'
+2026-12-03T03:34:47Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_reduce_max) in 0.078513384 sec
+2026-12-03T03:34:47Z WARNING jax._src.dispatch: Finished tracing _ppf for jit in 0.013184547 sec
+2026-12-03T03:34:47Z WARNING jax._src.interpreters.pxla: Compiling jit(_ppf) with global shapes and types (ShapedArray(float64[7]), ShapedArray(float64[9])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T03:34:47Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_ppf) in 0.009189367 sec
+2026-12-03T03:34:47Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_ppf) in 0.174837112 sec
+2026-12-03T03:34:47Z WARNING jax._src.dispatch: Finished tracing _reduce_min for jit in 0.000854015 sec
+2026-12-03T03:34:47Z WARNING jax._src.interpreters.pxla: Compiling jit(_reduce_min) with global shapes and types (ShapedArray(float64[200]),). Argument mapping: (UnspecifiedValue,).
+2026-12-03T03:34:47Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_reduce_min) in 0.001694202 sec
+2026-12-03T03:34:47Z WARNING jax._src.compiler: Persistent compilation cache hit for 'jit__reduce_min' with key 'jit__reduce_min-f42780bc98dc769700f58f1940940f83c11026421ec01d7ac0dae6ff89ecfcc0'
+2026-12-03T03:34:47Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_reduce_min) in 0.059669495 sec
+2026-12-03T03:34:47Z WARNING jax._src.dispatch: Finished tracing _reduce_max for jit in 0.000872850 sec
+2026-12-03T03:34:47Z WARNING jax._src.interpreters.pxla: Compiling jit(_reduce_max) with global shapes and types (ShapedArray(float64[200]),). Argument mapping: (UnspecifiedValue,).
+2026-12-03T03:34:47Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_reduce_max) in 0.001383066 sec
+2026-12-03T03:34:47Z WARNING jax._src.compiler: Persistent compilation cache hit for 'jit__reduce_max' with key 'jit__reduce_max-e2be002d613f5e0c612bdca305a18031751d1071c3d911c5b48f9c2e636d3fdc'
+2026-12-03T03:34:47Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_reduce_max) in 0.063549042 sec
+2026-12-03T03:34:47Z WARNING jax._src.dispatch: Finished tracing _ppf for jit in 0.013920784 sec
+2026-12-03T03:34:47Z WARNING jax._src.interpreters.pxla: Compiling jit(_ppf) with global shapes and types (ShapedArray(float64[7]), ShapedArray(float64[200])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T03:34:47Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_ppf) in 0.013035774 sec
+2026-12-03T03:34:47Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_ppf) in 0.150303364 sec
+2026-12-03T03:34:47Z WARNING jax._src.dispatch: Finished tracing _pdf for jit in 0.008098602 sec
+2026-12-03T03:34:47Z WARNING jax._src.interpreters.pxla: Compiling jit(_pdf) with global shapes and types (ShapedArray(float64[7]), ShapedArray(float64[200])). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T03:34:47Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_pdf) in 0.010580540 sec
+2026-12-03T03:34:48Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_pdf) in 0.152331352 sec
+2026-12-03T03:34:48Z WARNING jax._src.dispatch: Finished tracing greater for jit in 0.000779152 sec
+2026-12-03T03:34:48Z WARNING jax._src.interpreters.pxla: Compiling jit(greater) with global shapes and types (ShapedArray(float64[200]), ShapedArray(int64[], weak_type=True)). Argument mapping: (UnspecifiedValue, UnspecifiedValue).
+2026-12-03T03:34:48Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(greater) in 0.001813173 sec
+2026-12-03T03:34:48Z WARNING jax._src.compiler: Persistent compilation cache hit for 'jit_greater' with key 'jit_greater-4d262aaaedfa435d0f3cf80b089f9302c9799e55be323893de9b87b4587799d8'
+2026-12-03T03:34:48Z WARNING jax._src.dispatch: Finished XLA compilation of jit(greater) in 0.056975126 sec
+2026-12-03T03:34:48Z WARNING jax._src.dispatch: Finished tracing _reduce_all for jit in 0.001016378 sec
+2026-12-03T03:34:48Z WARNING jax._src.interpreters.pxla: Compiling jit(_reduce_all) with global shapes and types (ShapedArray(bool[200]),). Argument mapping: (UnspecifiedValue,).
+2026-12-03T03:34:48Z WARNING jax._src.dispatch: Finished jaxpr to MLIR module conversion jit(_reduce_all) in 0.001510143 sec
+2026-12-03T03:34:48Z WARNING jax._src.compiler: Persistent compilation cache hit for 'jit__reduce_all' with key 'jit__reduce_all-c3c95455cef52de11d58ef41bc2e8254a1ff33d7f00d2dc0a7ac2f0c0aaf1b97'
+2026-12-03T03:34:48Z WARNING jax._src.dispatch: Finished XLA compilation of jit(_reduce_all) in 0.086839437 sec
+2026-12-03T03:34:48Z INFO    nature.merge: wrote report-isd.json in 5.5s
+2026-12-03T03:34:48Z INFO    nature.pod: merged: {"run": "isd-20261203T031451Z", "dataset": "isd", "database": "/fits/isd.rocksdb", "fits": 1697745, "ssts": 30, "units": 30, "merged": "2026-12-03T03:34:42+00:00", "fits_per_unit_p50": 60984.0}
