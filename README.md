@@ -53,7 +53,7 @@ The stores are zarr v3, on a Runpod volume, made by `data/` (see Getting the dat
 |---|---|---|---|
 | EPA AQS, hourly, 1980–2025 | `ozone` (ppb), `pm25` (µg/m³) | lower bound 0 | 0.6 million |
 | NOAA OISST v2.1, daily, 1982–2025 | `sst` (°C) | unbounded | 365 million |
-| ISD-Lite, hourly, 2000–2024 | `air_temperature` (°C) | unbounded | 2.5 million |
+| ISD-Lite, hourly, 2000–2024 | `air_temperature` (°C) | unbounded | 3.3 million |
 | GHCN-Daily, 1750–2025 | `TMAX`, `TMIN` (°C); `PRCP`, `SNOW`, `SNWD` (mm) | unbounded; lower bound 0 | 90 million |
 | gridMET, daily, 1979–2025 | `tmmx`, `tmmn` (°C); `pr` (mm) | unbounded; lower bound 0 | 820 million |
 
@@ -178,37 +178,43 @@ Measured so far, at Secure Cloud prices:
 | Dataset | GPUs | Time | Cost |
 |---|---|---|---|
 | EPA, 0.6 million groups | one H100 | 20 min, start-up included | about $1.50 |
+| ISD, 3.3 million groups, half of them skipped | four H100s | 10–12 min per pod, start-up included | about $3.20, plus the merge |
 
-That's about 1,700 µs per group on an H100, compiling included.
+**Rates per fitted group, on an H100:**
+- **EPA:** about 1,700 µs, before fit batches were filled across reader batches.
+- **ISD:** 854 µs once a pod has compiled, with full fit batches. Each pod's first
+  unit also spent about 85 s compiling.
 
-**The plan's estimates come from that run.**
+**The plan's estimates come from ISD's run.**
 - **Where they live:** `estimates` in the plan, which says its source in
   `estimates.source`.
-- **Which GPUs:** the H100's rate is EPA's. The H200's and A100's are scaled from it
-  by metalog-jax's GPU benchmark.
+- **Which GPUs:** the H100's rate is ISD's, 850 µs. It's applied to every group as
+  if all were fit, so a dataset that skips groups finishes sooner. The H200's and
+  A100's rates are scaled from it by metalog-jax's GPU benchmark.
+- **Pod overhead:** 300 s per pod covers start-up, the first unit's compiling, and
+  collecting the results.
 - **What uses them:**
   - The dry run's time and cost.
   - `REPORT.md`'s comparison with each run's actual charges.
-  - The size of a work unit: about 210,000 groups, 6 minutes on an H100.
+  - The size of a work unit: about 420,000 location-months, at most 6 minutes on an
+    H100.
 
-Projected from EPA's rate:
+Projected from ISD's rate:
 
 | Dataset | Groups | One H100 | Eight H100s |
 |---|---|---|---|
-| EPA | 0.6 million | 0.4 h, $2 | 0.1 h, $4 |
-| ISD | 2.5 million | 1.2 h, $5 | 0.2 h, $8 |
-| GHCN | 90 million | 42 h, $185 | 5.3 h, $187 |
-| OISST | 365 million | 170 h, $750 | 21 h, $750 |
-| gridMET | 820 million | 380 h, $1,680 | 48 h, $1,680 |
+| EPA | 0.6 million | 0.2 h, $1 | 0.1 h, $4 |
+| ISD | 3.3 million | 0.9 h, $4 | 0.2 h, $6 |
+| GHCN | 90 million | 21 h, $94 | 2.7 h, $96 |
+| OISST | 365 million | 86 h, $380 | 11 h, $380 |
+| gridMET | 820 million | 190 h, $850 | 24 h, $850 |
 
-**These are projections, not measurements, so measure before committing to a big
-run.**
-- **Dense datasets may differ:** their groups may cost more or less than EPA's,
-  whose fits needed the exchange method 43% of the time.
-- **The code has changed since:** EPA's rate was measured before fit batches were
-  filled across reader batches.
-- **How to measure:** run one pod with a short `--hours` for a few units, and read
-  the units' groups/s.
+**The daily datasets are projections.**
+- **Why they may differ:** ISD's groups are hourly. A daily group has about 31
+  values, and its fits may need the exchange method more or less often than ISD's
+  (38%) or EPA's (43%).
+- **How to measure:** before committing to a big run, run one pod with a short
+  `--hours` for a few units, and read the units' groups/s.
 
 More pods shorten a run almost linearly, and add a few minutes of start-up each. A
 pod stops taking new units as it nears its `--hours` cap (4 by default). A longer run

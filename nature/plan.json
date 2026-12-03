@@ -11,11 +11,11 @@
   "distinct_per_term": 2,
   "unit_target_s": 300,
   "estimates": {
-    "source": "h100-sxm measured on EPA, 2026-12-03: 596,294 groups in 1,001 s of unit time, compiling included; h200-sxm and a100-sxm scaled from it by metalog-jax's GPU benchmark (0.85x, 1.94x). Pod overhead: 174 s of start-up and 47 s until the launcher collected the results.",
-    "us_per_group": {"h200-sxm": 1430, "h100-sxm": 1680, "a100-sxm": 3250},
-    "fallback_rate": 0.43,
+    "source": "h100-sxm measured on ISD with full fit batches, 2026-12-03: 854 us per fitted group in each pod's units after its first (1,555,367 fits in 1,328 s). Applied to every group, as if all were fit, so a dataset that skips groups runs faster than estimated (ISD skipped half). h200-sxm and a100-sxm scaled from it by metalog-jax's GPU benchmark (0.85x, 1.94x). Pod overhead per pod: about 165 s of start-up, 85 s of compiling in its first unit, and 35 s until the launcher collected the results.",
+    "us_per_group": {"h200-sxm": 720, "h100-sxm": 850, "a100-sxm": 1650},
+    "fallback_rate": 0.39,
     "pod_overhead_s": 300,
-    "groups": {"epa": 596294, "gridmet": 818707068, "oisst": 364927200, "ghcn": 90000000, "isd": 2500000}
+    "groups": {"epa": 596294, "gridmet": 818707068, "oisst": 364927200, "ghcn": 90000000, "isd": 3341030}
   },
   "datasets": {
     "epa": {
