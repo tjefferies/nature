@@ -253,16 +253,17 @@ class _Progress:
         """Count from now; ``every`` defaults to PROGRESS_S."""
         self.unit_id, self.every = unit_id, every or PROGRESS_S
         self.began = time.time()
-        self.reader_batches = self.fits = 0
+        self.read = self.written = self.fits = 0
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._log_until_stopped, daemon=True)
 
     def _log_until_stopped(self) -> None:
         while not self._stop.wait(self.every):
             log.info(
-                "unit %s: %d reader batches done, %s fits so far, %s in",
+                "unit %s: %d reader batches read, %d written, %s fits so far, %s in",
                 self.unit_id,
-                self.reader_batches,
+                self.read,
+                self.written,
                 f"{self.fits:,}",
                 logs.duration(time.time() - self.began),
             )
@@ -304,31 +305,17 @@ def fit_unit(
     config.scratch.mkdir(parents=True, exist_ok=True)
     local = config.scratch / f"{unit['id']}.sst"
     writer, entries, began = None, 0, time.time()
-    with _Progress(unit["id"]) as progress:
-        for batch in _prefetch(
-            _batches(store, unit, codes[name], plan, groups), seconds
-        ):
+    # Groups wait here across reader batches, and are fit in full fit batches
+    queue = fallback.FitQueue(
+        params, plan.term_counts, dummy, plan.batch_groups, plan.chunk_size
+    )
+
+    def write_ready() -> None:
+        """Write each reader batch whose groups are all fit, in key order."""
+        nonlocal writer, entries
+        t = time.perf_counter()
+        for batch, prepared, fitted_batches in queue.ready():
             records: list[tuple[bytes, bytes]] = []
-            t = time.perf_counter()
-            prepared = jax.block_until_ready(
-                [
-                    prepare.prepare(rows.values, rows.group_id, settings)
-                    for rows in batch
-                ]
-            )
-            seconds["prepare"] += time.perf_counter() - t
-            t = time.perf_counter()
-            # The reader batch's groups are fit together, without its padding
-            fitted_batches = fallback.fit_batches(
-                prepared,
-                params,
-                plan.term_counts,
-                dummy,
-                plan.batch_groups,
-                plan.chunk_size,
-            )
-            seconds["fit"] += time.perf_counter() - t
-            t = time.perf_counter()
             for rows, one, fits in zip(batch, prepared, fitted_batches, strict=True):
                 fitted = stats.add_batch(rows, one, fits, plan.term_counts, first_year)
                 if fitted.any():
@@ -342,7 +329,7 @@ def fit_unit(
                         lower=variable.lower_bound,
                         upper=variable.upper_bound,
                         ks=fits.ks[fitted],
-                        n=np.asarray(one.n)[fitted],
+                        n=one.n[fitted],
                         ks_by_terms=fits.ks_by_terms[fitted],
                         ols_feasible=fits.ols_feasible[fitted],
                         coefficients=fits.coefficients[fitted],
@@ -355,9 +342,33 @@ def fit_unit(
             for key, value in records:
                 writer[key] = value
             entries += len(records)
-            seconds["write"] += time.perf_counter() - t
-            progress.reader_batches += 1
+            progress.written += 1
             progress.fits = entries
+        seconds["write"] += time.perf_counter() - t
+
+    with _Progress(unit["id"]) as progress:
+        for batch in _prefetch(
+            _batches(store, unit, codes[name], plan, groups), seconds
+        ):
+            t = time.perf_counter()
+            prepared = jax.block_until_ready(
+                [
+                    prepare.prepare(rows.values, rows.group_id, settings)
+                    for rows in batch
+                ]
+            )
+            seconds["prepare"] += time.perf_counter() - t
+            t = time.perf_counter()
+            # Its rows wait for their fits without their values, which are done with
+            queue.add(prepared, [rows._replace(values=None) for rows in batch])
+            del prepared, batch
+            seconds["fit"] += time.perf_counter() - t
+            progress.read += 1
+            write_ready()
+        t = time.perf_counter()
+        queue.finish()
+        seconds["fit"] += time.perf_counter() - t
+        write_ready()
     if writer is not None:
         writer.finish()
         target = units_.sst_path(config.fits, config.run, unit["id"])

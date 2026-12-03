@@ -21,6 +21,48 @@ from tests.stores import SampleStores
 LOCAL = plans.load(plans.DEFAULT_PLAN.with_name("plan.local.json"))
 RAIN = LOCAL.datasets["dense_sample"].variables["rain"]
 SETTINGS = prepare.settings_for(RAIN, LOCAL)
+FITTED, SKIPPED = prepare.Skip.FITTED, prepare.Skip.TOO_FEW_VALUES
+TERMS, WIDTH, UNFIT, PADDING = (3, 5), len(DEFAULT_Y), -1.0, -2.0
+
+
+def _marked(skip: list, b: int) -> prepare.Prepared:
+    """A prepared batch whose fitted rows hold their marker, 100 * b + row."""
+    skip = np.asarray(skip, dtype=np.int32)
+    x = np.full((len(skip), WIDTH), UNFIT)
+    x[skip == FITTED] = (100.0 * b + np.flatnonzero(skip == FITTED))[:, None]
+    zeros = jnp.zeros(len(skip), dtype=jnp.int32)
+    return prepare.Prepared(
+        x=jnp.asarray(x),
+        n=zeros,
+        distinct=zeros,
+        at_floor=zeros,
+        skip=jnp.asarray(skip),
+        eligible=jnp.ones((len(skip), len(TERMS)), dtype=bool),
+    )
+
+
+def _fake_grid(calls: list, bad=()):
+    """A stand-in for fit_grid that records each batch's rows.
+
+    Each fit's KS and first coefficient are its row's marker, and a batch holding a
+    marker in ``bad`` can't be certified.
+    """
+
+    def grid(batch, params, term_counts, chunk_size):
+        x = np.asarray(batch)
+        calls.append(x)
+        v = x[:, 0]
+        if np.isin(v, bad).any():
+            raise checkify.JaxRuntimeError("not certified")
+        a = np.zeros((len(v), len(term_counts), max(term_counts)))
+        a[:, :, 0] = v[:, None]
+        return SimpleNamespace(
+            ks_dist=jnp.asarray(v[:, None] + np.array([0.0, 0.5])),
+            iterations=jnp.zeros((len(v), len(term_counts)), dtype=jnp.int32),
+            metalog=SimpleNamespace(a=jnp.asarray(a)),
+        )
+
+    return grid
 
 
 class FitBatchesTest(SampleStores):
@@ -175,74 +217,74 @@ class GatherTest(absltest.TestCase):
         self.assertEqual(fallback.fit_sizes(95, 64), [64, 64])
         self.assertEqual(fallback.fit_sizes(3, 64), [64])
 
-    def test_results_return_to_their_rows(self):
-        """Rows from several batches are fit together; each gets its own fit back.
-
-        A fake grid stands in for fit_grid: each fit's KS and first coefficient are
-        its row's marker value, and two markers can't be certified.
-        """
-        fitted, skipped = prepare.Skip.FITTED, prepare.Skip.TOO_FEW_VALUES
-        skips = [
-            [fitted, skipped, fitted, fitted, prepare.Skip.PADDING],
-            [skipped, skipped],
-            [fitted, fitted, skipped, fitted],
-        ]
-        terms, width, unfit, padding = (3, 5), len(DEFAULT_Y), -1.0, -2.0
-        batches = []
-        for b, skip in enumerate(skips):
-            skip = np.asarray(skip, dtype=np.int32)
-            x = np.full((len(skip), width), unfit)
-            x[skip == fitted] = (100.0 * b + np.flatnonzero(skip == fitted))[:, None]
-            zeros = jnp.zeros(len(skip), dtype=jnp.int32)
-            batches.append(
-                prepare.Prepared(
-                    x=jnp.asarray(x),
-                    n=zeros,
-                    distinct=zeros,
-                    at_floor=zeros,
-                    skip=jnp.asarray(skip),
-                    eligible=jnp.ones((len(skip), len(terms)), dtype=bool),
-                )
-            )
-        bad = [2.0, 203.0]
-        sizes, seen = [], set()
-
-        def fake_grid(batch, params, term_counts, chunk_size):
-            v = np.asarray(batch)[:, 0]
-            sizes.append(len(v))
-            seen.update(v.tolist())
-            if np.isin(v, bad).any():
-                raise checkify.JaxRuntimeError("not certified")
-            a = np.zeros((len(v), len(term_counts), max(term_counts)))
-            a[:, :, 0] = v[:, None]
-            return SimpleNamespace(
-                ks_dist=jnp.asarray(v[:, None] + np.array([0.0, 0.5])),
-                iterations=jnp.zeros((len(v), len(term_counts)), dtype=jnp.int32),
-                metalog=SimpleNamespace(a=jnp.asarray(a)),
-            )
-
-        with mock.patch.object(fallback, "_grid", fake_grid):
-            fits = fallback.fit_batches(
-                batches, None, terms, jnp.full(width, padding), most=4
-            )
-        self.assertNotIn(unfit, seen)
-        self.assertEqual(set(sizes), {4})
-        for b, (skip, f) in enumerate(zip(skips, fits, strict=True)):
+    def _check(self, skips, fits, first: int = 0, bad=()):
+        """Each fitted row got its own marker back; every other row holds filler."""
+        for b, (skip, f) in enumerate(zip(skips, fits, strict=True), start=first):
             for r, reason in enumerate(skip):
                 marker = 100.0 * b + r
-                if reason == fitted and marker not in bad:
-                    self.assertEqual(f.skip[r], fitted)
+                if reason == FITTED and marker not in bad:
+                    self.assertEqual(f.skip[r], FITTED)
                     self.assertEqual(f.ks[r], marker)
                     self.assertEqual(f.coefficients[r, 0], marker)
                     self.assertEqual(f.num_terms[r], 3)
                 else:
                     expected = (
                         fallback.Certification.NOT_CERTIFIED
-                        if reason == fitted
+                        if reason == FITTED
                         else reason
                     )
                     self.assertEqual(f.skip[r], expected)
                     self.assertTrue(np.isnan(f.ks[r]))
+
+    def test_results_return_to_their_rows(self):
+        """Rows from several batches are fit together; each gets its own fit back."""
+        skips = [
+            [FITTED, SKIPPED, FITTED, FITTED, prepare.Skip.PADDING],
+            [SKIPPED, SKIPPED],
+            [FITTED, FITTED, SKIPPED, FITTED],
+        ]
+        bad, calls = (2.0, 203.0), []
+        with mock.patch.object(fallback, "_grid", _fake_grid(calls, bad)):
+            fits = fallback.fit_batches(
+                [_marked(s, b) for b, s in enumerate(skips)],
+                None,
+                TERMS,
+                jnp.full(WIDTH, PADDING),
+                most=4,
+            )
+        self.assertNotIn(UNFIT, np.concatenate(calls))
+        self.assertEqual({len(c) for c in calls}, {4})
+        self._check(skips, fits, bad=bad)
+
+    def test_groups_wait_across_reader_batches(self):
+        """Fit batches fill from successive reader batches, which return in order."""
+        readers = [
+            [[FITTED, SKIPPED, FITTED, FITTED]],
+            [[SKIPPED, SKIPPED]],
+            [[FITTED], [SKIPPED, FITTED, FITTED]],
+        ]
+        calls, first, b = [], {}, 0
+        with mock.patch.object(fallback, "_grid", _fake_grid(calls)):
+            queue = fallback.FitQueue(None, TERMS, jnp.full(WIDTH, PADDING), most=4)
+            for tag, skips in enumerate(readers):
+                first[tag] = b
+                queue.add([_marked(s, b + i) for i, s in enumerate(skips)], tag)
+                b += len(skips)
+                if tag < 2:
+                    # Three groups so far: no full fit batch, so nothing is ready
+                    self.assertEqual((calls, list(queue.ready())), ([], []))
+            # The first fit batch took reader batch 0's groups and one of 2's
+            self.assertEqual(sorted(calls[0][:, 0].tolist()), [0.0, 2.0, 3.0, 200.0])
+            ready = list(queue.ready())
+            self.assertEqual([tag for tag, _, _ in ready], [0, 1])
+            queue.finish()
+            ready += list(queue.ready())
+        self.assertEqual([len(c) for c in calls], [4, 4])
+        self.assertEqual([tag for tag, _, _ in ready], [0, 1, 2])
+        for tag, prepared, fits in ready:
+            self.assertIsNone(prepared[0].x)
+            self.assertIsInstance(prepared[0].n, np.ndarray)
+            self._check(readers[tag], fits, first=first[tag])
 
     def test_a_batch_with_nothing_to_fit_is_not_fit(self):
         """No fitted rows: no fit at all, and every row holds filler."""

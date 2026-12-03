@@ -298,12 +298,12 @@ class ShardingTest(absltest.TestCase):
     def test_progress_is_logged_while_a_batch_takes_long(self):
         """The progress thread logs on a clock, not between batches."""
         progress = worker._Progress("u1", every=0.01)
-        progress.reader_batches, progress.fits = 2, 1234
+        progress.read, progress.written, progress.fits = 3, 2, 1234
         with self.assertLogs("nature.worker", "INFO") as logged:
             with progress:
                 time.sleep(0.1)
         self.assertIn(
-            "unit u1: 2 reader batches done, 1,234 fits so far",
+            "unit u1: 3 reader batches read, 2 written, 1,234 fits so far",
             "\n".join(logged.output),
         )
 

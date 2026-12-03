@@ -6,13 +6,15 @@ runs the exchange method only on the rest. Its ``iterations`` are 0 where the OL
 fit was kept. So every fit it returns is a valid distribution, and a fit "used the
 fallback" exactly when its iterations are above 0.
 
-Only the groups ``prepare`` marked FITTED are fit. ``fit_batches`` gathers them from
-all of a reader batch's prepared batches into fit batches of a few fixed sizes (see
-``fit_sizes``). Prepared batches are shaped by their values, so a ragged bucket of
-short groups can have 524,288 rows and only a handful of groups to fit, or none;
-the fitter's work follows rows, so fitting those shapes would mostly fit padding.
-A fit batch's own padding is the fixed row from ``prepare.dummy_quantiles``, which
-OLS fits exactly, so the solver keeps it without the exchange method.
+Only the groups ``prepare`` marked FITTED are fit. ``FitQueue`` gathers them from
+every prepared batch of successive reader batches into fit batches of ``batch_groups``
+rows, and the last into one of a few fixed sizes (see ``fit_sizes``). Prepared
+batches are shaped by their values, so a ragged bucket of short groups can have
+524,288 rows and only a handful of groups to fit, or none, and a reader batch of
+long groups may hold a fifth of a fit batch; the fitter's work follows rows, so
+fitting the prepared shapes would mostly fit padding, in small calls. A fit
+batch's own padding is the fixed row from ``prepare.dummy_quantiles``, which OLS
+fits exactly, so the solver keeps it without the exchange method.
 
 Each group then keeps its lowest-KS fit among the term counts it has enough distinct
 values for. That's a masked argmin per row: ``find_best_config`` picks one
@@ -24,9 +26,11 @@ the fixed row, so the batch keeps its shape and nothing compiles again. They're
 reported as not certified, and the batch is fit without them.
 """
 
+import collections
+import dataclasses
 import enum
-from collections.abc import Sequence
-from typing import NamedTuple
+from collections.abc import Iterator, Sequence
+from typing import Any, NamedTuple
 
 import jax
 import jax.numpy as jnp
@@ -234,6 +238,166 @@ def _fit_rows(
     return {name: values[:count] for name, values in fields.items()}, certified
 
 
+def on_host(prepared: Prepared) -> Prepared:
+    """A prepared batch's per-row arrays on the host, without its quantiles (x None)."""
+    return prepared._replace(
+        x=None, **{f: np.asarray(getattr(prepared, f)) for f in Prepared._fields[1:]}
+    )
+
+
+@dataclasses.dataclass
+class _Waiting:
+    """A reader batch whose groups are being fit: what ``ready`` returns, so far."""
+
+    tag: Any
+    prepared: list[Prepared]
+    fields: list[dict[str, np.ndarray]]
+    skips: list[np.ndarray]
+    left: int = 0
+
+
+class _Groups(NamedTuple):
+    """Some of one prepared batch's groups, waiting to be fit."""
+
+    waiting: _Waiting
+    batch: int
+    rows: np.ndarray
+    x: np.ndarray
+    eligible: np.ndarray
+
+    def split(self, n: int) -> tuple["_Groups", "_Groups"]:
+        """The first n groups, and the rest."""
+        head, tail = (
+            self._replace(rows=self.rows[s], x=self.x[s], eligible=self.eligible[s])
+            for s in (slice(None, n), slice(n, None))
+        )
+        return head, tail
+
+
+class FitQueue:
+    """Groups from successive reader batches, fit together in fit batches of ``most``.
+
+    Only the groups ``prepare`` marked FITTED are fit; the other rows aren't. A
+    reader batch can hold far fewer groups than a fit batch, so its groups wait
+    here, on the host, until ``most`` have gathered from as many reader batches as
+    it takes; ``finish`` fits the rest, padded to one of ``fit_sizes``. So nearly
+    every fit batch is full, at one shape, and each size compiles once.
+
+    Reader batches come back from ``ready`` in the order they were added, each once
+    all its groups are fit. While one waits, the queue keeps only its groups'
+    quantiles and its per-row arrays (``on_host``): not its values, nor the
+    quantiles of rows that aren't fit, so waiting costs little memory, and nothing
+    on the device. Gathering on the host costs one copy of each prepared batch
+    that has groups to fit, and keeps every device shape fixed as the data changes.
+
+    Attributes:
+        fit_batches: How many fit batches have run.
+    """
+
+    def __init__(
+        self,
+        params,
+        term_counts: tuple[int, ...],
+        dummy_x: jax.Array,
+        most: int,
+        chunk_size: int | None = None,
+    ):
+        """A queue for one variable's groups.
+
+        Args:
+            params: The variable's MetalogParameters (Feasible).
+            term_counts: The grid's term counts.
+            dummy_x: The fixed row's quantiles, from ``prepare.dummy_quantiles``.
+            most: The most rows in a fit batch: the plan's ``batch_groups``.
+            chunk_size: The plan's ``chunk_size``: the most fits the solver runs in
+                one call. None is metalog-jax's default.
+        """
+        self.params, self.term_counts, self.dummy_x = params, term_counts, dummy_x
+        self.most, self.chunk_size = most, chunk_size
+        self.fit_batches = 0
+        self._waiting: collections.deque[_Waiting] = collections.deque()
+        self._groups: collections.deque[_Groups] = collections.deque()
+        self._count = 0
+
+    def add(self, batches: Sequence[Prepared], tag: Any = None) -> None:
+        """Queue a reader batch's prepared batches, and fit every full fit batch.
+
+        Args:
+            batches: The reader batch's prepared batches, from ``prepare``.
+            tag: Anything, returned with the reader batch's fits, such as its rows.
+        """
+        prepared = [on_host(p) for p in batches]
+        waiting = _Waiting(
+            tag,
+            prepared,
+            [_unfit(len(p.skip), self.term_counts) for p in prepared],
+            [p.skip.copy() for p in prepared],
+        )
+        for i, (device, host) in enumerate(zip(batches, prepared, strict=True)):
+            rows = np.flatnonzero(host.skip == Skip.FITTED)
+            if rows.size:
+                x = np.asarray(device.x)[rows]
+                self._groups.append(_Groups(waiting, i, rows, x, host.eligible[rows]))
+                waiting.left += rows.size
+                self._count += rows.size
+        self._waiting.append(waiting)
+        while self._count >= self.most:
+            self._fit(self.most)
+
+    def finish(self) -> None:
+        """Fit every group still waiting."""
+        for size in fit_sizes(self._count, self.most):
+            self._fit(size)
+
+    def ready(self) -> Iterator[tuple[Any, list[Prepared], list[Fits]]]:
+        """The reader batches whose groups are all fit, in the order they were added.
+
+        Yields:
+            tuple: Each one's tag, its prepared batches (``on_host``), and one Fits
+            per prepared batch, row for row. Groups the solver couldn't certify are
+            marked Certification.NOT_CERTIFIED.
+        """
+        while self._waiting and self._waiting[0].left == 0:
+            w = self._waiting.popleft()
+            fits = [
+                Fits(**f, skip=skip.astype(np.int32))
+                for f, skip in zip(w.fields, w.skips, strict=True)
+            ]
+            yield w.tag, w.prepared, fits
+
+    def _fit(self, size: int) -> None:
+        """Fit the first ``size`` waiting groups (or all, padded, if fewer)."""
+        parts, count = [], 0
+        while self._groups and count < size:
+            groups = self._groups.popleft()
+            if count + len(groups.rows) > size:
+                groups, rest = groups.split(size - count)
+                self._groups.appendleft(rest)
+            parts.append(groups)
+            count += len(groups.rows)
+        self._count -= count
+        done, certified = _fit_rows(
+            np.concatenate([g.x for g in parts]),
+            np.concatenate([g.eligible for g in parts]),
+            size,
+            self.params,
+            self.term_counts,
+            self.dummy_x,
+            self.chunk_size,
+        )
+        self.fit_batches += 1
+        start = 0
+        for g in parts:
+            part = slice(start, start + len(g.rows))
+            ok = certified[part]
+            fields = g.waiting.fields[g.batch]
+            for name, values in done.items():
+                fields[name][g.rows[ok]] = values[part][ok]
+            g.waiting.skips[g.batch][g.rows[~ok]] = Certification.NOT_CERTIFIED
+            g.waiting.left -= len(g.rows)
+            start = part.stop
+
+
 def fit_batches(
     batches: Sequence[Prepared],
     params,
@@ -242,51 +406,21 @@ def fit_batches(
     most: int,
     chunk_size: int | None = None,
 ) -> list[Fits]:
-    """Fit the groups of several prepared batches, and choose each group's fit.
-
-    The groups marked FITTED are gathered on the host, from every batch that has
-    any, into fit batches of ``fit_sizes`` rows; the other rows aren't fit. Gathering
-    on the host costs one copy of those batches' quantiles, and keeps every device
-    shape fixed, so nothing compiles as the data changes.
+    """Fit the groups of several prepared batches at once: a FitQueue of one.
 
     Args:
-        batches: Prepared batches, from ``prepare``, such as one reader batch's.
+        batches: Prepared batches, from ``prepare``.
         params: The variable's MetalogParameters (Feasible).
         term_counts: The grid's term counts.
         dummy_x: The fixed row's quantiles, from ``prepare.dummy_quantiles``.
         most: The most rows in a fit batch: the plan's ``batch_groups``.
-        chunk_size: The plan's ``chunk_size``: the most fits the solver runs in one
-            call. None is metalog-jax's default.
+        chunk_size: The plan's ``chunk_size``; None is metalog-jax's default.
 
     Returns:
-        list[Fits]: One per batch, row for row. Groups the solver couldn't certify
-        are marked Certification.NOT_CERTIFIED.
+        list[Fits]: One per batch, row for row, as FitQueue.ready returns them.
     """
-    skips = [np.asarray(p.skip).copy() for p in batches]
-    fields = [_unfit(len(skip), term_counts) for skip in skips]
-    found = [(i, np.flatnonzero(skip == Skip.FITTED)) for i, skip in enumerate(skips)]
-    found = [(i, rows) for i, rows in found if rows.size]
-    if found:
-        x = np.concatenate([np.asarray(batches[i].x)[rows] for i, rows in found])
-        eligible = np.concatenate(
-            [np.asarray(batches[i].eligible)[rows] for i, rows in found]
-        )
-        owner = np.concatenate([np.full(rows.size, i) for i, rows in found])
-        row = np.concatenate([rows for _, rows in found])
-        start = 0
-        for size in fit_sizes(len(x), most):
-            part = slice(start, min(start + size, len(x)))
-            done, certified = _fit_rows(
-                x[part], eligible[part], size, params, term_counts, dummy_x, chunk_size
-            )
-            for i in np.unique(owner[part]):
-                mine = owner[part] == i
-                good = mine & certified
-                for name, values in done.items():
-                    fields[i][name][row[part][good]] = values[good]
-                skips[i][row[part][mine & ~certified]] = Certification.NOT_CERTIFIED
-            start = part.stop
-    return [
-        Fits(**f, skip=skip.astype(np.int32))
-        for f, skip in zip(fields, skips, strict=True)
-    ]
+    queue = FitQueue(params, term_counts, dummy_x, most, chunk_size)
+    queue.add(batches)
+    queue.finish()
+    ((_, _, fits),) = queue.ready()
+    return fits
